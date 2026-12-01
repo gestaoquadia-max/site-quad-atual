@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { dentroDaBlack } from "@/lib/black/periodo";
 import Link from "next/link";
 import type { DadosDoCartaoEvento, TomDoSelo } from "@/lib/eventos";
 import { Brilho } from "../Brilho";
@@ -21,7 +22,8 @@ function rotuloDoBotao(evento: DadosDoCartaoEvento) {
 // Cartão de evento (Home e Agenda). Desde 11/11/2026 (entrega da designer), o cartão inteiro é um link para a página do
 // evento, e o botão fica sempre à vista (antes, o acordeão "Informações" com o carrinho e os detalhes).
 export default function CartaoEvento({ evento }: { evento: DadosDoCartaoEvento }) {
-  if (evento.black) return <CartaoEventoDaBlack evento={evento} />;
+  // O cartão laranja só durante a Black (27 a 30/11): depois, o evento marcado como Black volta ao cartão de sempre.
+  if (evento.black && dentroDaBlack()) return <CartaoEventoDaBlack evento={evento} />;
   return (
     <Link
       href={evento.href}

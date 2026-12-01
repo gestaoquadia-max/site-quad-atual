@@ -40,9 +40,9 @@ const TEMAS = {
   },
 };
 
-// Black Friday das Mentorias (11/2026): o topo das páginas delas fica no preto e laranja da campanha. Para voltar ao
-// vinho, trocar aqui por "vinho" (e o data-tema da página em app/mentorias/page.tsx).
-const TOM_DAS_MENTORIAS: TomDoTopo = "black";
+// A cor do topo nas páginas das Mentorias: o vinho delas. Na Black Friday (11/2026) foi o preto e laranja da campanha
+// ("black"); voltou ao vinho em 01/12/2026.
+const TOM_DAS_MENTORIAS: TomDoTopo = "vinho";
 type Tema = (typeof TEMAS)["azul"];
 
 function ehDasMentorias(caminho: string) {
@@ -142,13 +142,13 @@ function montarLinks(turmas: Turma[], eventos: Evento[], materiais: Produto[], t
           { href: `${LINK_DAS_MENTORIAS}#plus`, nome: "Mentoria+", meta: "3 meses de acesso", status: "aberta" },
           { href: `${LINK_DAS_MENTORIAS}#comparativo`, nome: "Combo Mentoria + Mentoria Plus", meta: "12 meses + 3 meses Plus" },
         ],
-        // Black Friday (27/11/2026): o destaque leva à página da campanha (app/mentorias/page.tsx).
+        // O destaque de antes da Black Friday (voltou em 01/12/2026).
         featured: {
-          eyebrow: "Black Friday · 27/11",
-          title: "Mentoria por R$ 277,00",
-          desc: "12 meses de estratégia, cronograma personalizado e análise de desempenho para o seu concurso.",
-          ctaLabel: "Ver a oferta",
-          ctaHref: "/mentorias",
+          eyebrow: "Mentorias do Quad",
+          title: "Você estuda. O Quad direciona.",
+          desc: "Estratégia, cronograma personalizado e análise de desempenho para uma preparação direcionada ao seu concurso.",
+          ctaLabel: "Saiba mais sobre a mentoria",
+          ctaHref: LINK_DAS_MENTORIAS,
           tom: TOM_DAS_MENTORIAS,
         },
         viewAllHref: "/mentorias",
@@ -274,7 +274,12 @@ export default function Navbar({ turmas, eventos, materiais, temExcursoes = fals
   const blackDosMateriais = BLACK_FRIDAY.materiais && (veEmEspera || !EM_ESPERA.materiais) && pathname === "/produtos";
   const tomDoTopo: TomDoTopo =
     // Com o site todo na Black Friday (BLACK_FRIDAY.site), o menu e a barra de avisos também ficam no preto e laranja.
-    BLACK_FRIDAY.site || ((veEmEspera || !EM_ESPERA.mentorias) && ehDasMentorias(pathname)) || blackDosMateriais ? "black" : "azul";
+    // Nas Mentorias, a cor delas (TOM_DAS_MENTORIAS: o vinho, desde o fim da Black em 01/12/2026).
+    BLACK_FRIDAY.site || blackDosMateriais
+      ? "black"
+      : (veEmEspera || !EM_ESPERA.mentorias) && ehDasMentorias(pathname)
+        ? TOM_DAS_MENTORIAS
+        : "azul";
   const tema: Tema = TEMAS[tomDoTopo];
   const { totalCount } = useCart();
   const usuario = useUsuarioAtual();
