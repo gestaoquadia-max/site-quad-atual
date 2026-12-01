@@ -98,9 +98,10 @@ export function CartaoMentoria({
 
 // fundo: "nevoa" na home (seção branca); "branco" na página da loja (seção névoa).
 export function CartaoProdutoDaLoja({ produto, fundo = "nevoa" }: { produto: ProdutoDaLoja; fundo?: "nevoa" | "branco" }) {
-  const variacoes = produto.variacoes
-    .filter((v) => v.opcoes.length > 0)
-    .map((v) => `${v.nome}: ${v.opcoes.join(", ")}`)
+  // Um tipo de escolha por vez: "Tamanho: P, M, G · Cor: Azul, Preto".
+  const variacoes = produto.grupos
+    .filter((g) => g.opcoes.length > 0)
+    .map((g) => `${g.nome}: ${g.opcoes.join(", ")}`)
     .join(" · ");
   const legenda = variacoes || categoriasDaLoja.find((c) => c.id === produto.categoria)?.nome || "";
   const preco = produto.preco === null ? "A confirmar" : precoSemCentavosZerados(produto.preco);

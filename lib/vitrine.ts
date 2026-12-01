@@ -10,6 +10,7 @@ import { formatarHora, parsePreco, precoSemCentavosZerados } from "./format";
 import { API_URL, lerErro } from "./http";
 import { CONCURSOS_DO_COMBO, codigoNormalizado } from "./black/catalogo";
 import { agruparViagens, jaPassou, lerNomeDaExcursao, linhasDaDescricao, type Excursao, type ViagemDeExcursao } from "./excursoes";
+import { gruposECombinacoes } from "./escolhaDaVariacao";
 import {
   ehNivelDaPmba,
   horarioDoDia,
@@ -860,7 +861,21 @@ type ItemDaVitrine = {
   vendidas: number | null;
   restantes: number | null;
   lote?: LoteDaVitrine | null;
-  variacoes: { id: string; nome: string; ofertadas: number | null; vendidas: number | null; restantes: number | null }[];
+  // Os tipos de escolha (A-eix-api): Tamanho, Cor, Frase…, cada um com as opções de alguma variação ativa. Ausente na
+  // API de antes dele, e [] no item sem tipos: um grupo só, com o nome adivinhado (paraProdutoDaLoja).
+  eixos?: { nome: string; opcoes: string[] }[];
+  // Cada variação é uma combinação cadastrada: opcoes, uma por eixo, na ordem deles ([] ou ausente sem eixos); preco, o
+  // do item mais o acréscimo, em centavos (V155); precoCheio, o de antes, riscado.
+  variacoes: {
+    id: string;
+    nome: string;
+    ofertadas: number | null;
+    vendidas: number | null;
+    restantes: number | null;
+    opcoes?: string[];
+    preco?: number | null;
+    precoCheio?: number | null;
+  }[];
   // Até quando se vende (ISO-8601 UTC, exclusivo; recado da API de 19/11/2026); null = sem fim marcado. Antes de abrir e
   // depois de fechar, o item não aparece na vitrine (o detalhe responde 404).
   vendaAte?: string | null;
@@ -1004,18 +1019,9 @@ function paraProdutoDaLoja(i: ItemDaVitrine): ProdutoDaLoja {
     estoque: i.restantes,
     imagemUrl: i.imagemUrl,
     vendaAte: i.vendaAte ?? null,
-    variacoes:
-      i.variacoes.length > 0
-        ? [
-            {
-              // A API não diz o que a variação é: em roupa é o tamanho; nos demais itens, "Opção" (cor, modelo…).
-              nome: categoriaDoNome(i.nome) === "camisas" ? "Tamanho" : "Opção",
-              opcoes: i.variacoes.map((v) => v.nome),
-              esgotadas: i.variacoes.filter((v) => v.restantes !== null && v.restantes <= 0).map((v) => v.nome),
-              ids: Object.fromEntries(i.variacoes.map((v) => [v.nome, v.id])),
-            },
-          ]
-        : [],
+    // Com eixos, os grupos são os tipos de escolha da API. Só no item sem tipos de escolha (o de antes do A-eix-api) a
+    // API não diz o que a variação é: em roupa é o tamanho; nos demais itens, "Opção" (cor, modelo…).
+    ...gruposECombinacoes(i.eixos, i.variacoes, categoriaDoNome(i.nome) === "camisas" ? "Tamanho" : "Opção", emReais),
   };
 }
 

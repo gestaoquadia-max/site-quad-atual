@@ -8,6 +8,7 @@ import { metadadosDaPagina, resumir } from "@/lib/seo";
 import Onda from "@/components/home/Onda";
 import PrazoDeVenda from "@/components/PrazoDeVenda";
 import { LinkParaADescricao, SobreOProduto } from "@/components/TextoDoProduto";
+import { nomesDosGrupos } from "@/lib/escolhaDaVariacao";
 
 // Igual a SEGUNDOS_DE_CACHE (lib/vitrine.ts); o Next exige um número escrito aqui.
 export const revalidate = 60;
@@ -94,7 +95,13 @@ export default async function ComboPage({ params }: { params: Promise<{ slug: st
                     <span className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-azul-forte">{rotuloDaParte(p)}</span>
                     <p className="mt-1 font-display text-[17px] font-extrabold">{p.nome}</p>
                     {!p.aVenda && <p className="mt-1 text-[13px] font-semibold text-[#B42323]">Fora de venda agora</p>}
-                    {p.variacoes.length > 0 && <p className="mt-1 text-[13px] text-ardosia">Você escolhe a opção ({p.variacoes.map((v) => v.nome).join(", ")}) no pagamento.</p>}
+                    {p.variacoes.length > 0 && (
+                      <p className="mt-1 text-[13px] text-ardosia">
+                        {(p.eixos?.length ?? 0) > 0
+                          ? `Você escolhe ${nomesDosGrupos(p.eixos!)} no pagamento.`
+                          : `Você escolhe a opção (${p.variacoes.map((v) => v.nome).join(", ")}) no pagamento.`}
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-none flex-col items-end gap-1.5">
                     {p.precoEmCentavos !== null && (

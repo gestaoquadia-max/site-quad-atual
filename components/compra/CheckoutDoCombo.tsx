@@ -17,6 +17,52 @@ import { CLASSE_DO_CAMPO, CLASSE_DO_ROTULO } from "../acesso/Campos";
 import { acrescimoDe, AVISO_DE_ERRO, CamposDoCartao, CARTAO, CARTAO_VAZIO, PAGAMENTO_INDISPONIVEL, useParcelas } from "./Checkout";
 import Etapas from "./Etapas";
 import RevisaoDoPedido from "./RevisaoDoPedido";
+import { combinacaoDa, gruposECombinacoes, situacaoDaOpcao, type Escolha } from "@/lib/escolhaDaVariacao";
+
+type ParteDoCombo = Combo["componentes"][number];
+
+// A parte com tipos de escolha (a camisa Tamanho × Cor, A-eix-api): um select por tipo, com as opções sem combinação
+// cadastrada ou sem estoque desligadas (lib/escolhaDaVariacao.ts). Começa sem nada escolhido, como o select de uma
+// opção só; com uma opção de cada tipo, devolve o id da combinação (undefined enquanto falta escolher).
+function EscolhaPorTipo({ parte, aoEscolher }: { parte: ParteDoCombo; aoEscolher: (variacaoId: string | undefined) => void }) {
+  const { grupos, combinacoes } = gruposECombinacoes(parte.eixos, parte.variacoes, "Opção");
+  const [escolha, setEscolha] = useState<Escolha>(() => grupos.map(() => null));
+
+  function escolher(grupo: number, opcao: string) {
+    const nova = escolha.map((o, i) => (i === grupo ? opcao || null : o));
+    // O que ficou sem combinação nos outros tipos volta para "Escolha".
+    const ajustada = nova.map((o, i) => (i !== grupo && o && situacaoDaOpcao(i, o, nova, combinacoes) !== "livre" ? null : o));
+    setEscolha(ajustada);
+    aoEscolher(combinacaoDa(ajustada, combinacoes)?.id);
+  }
+
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className={`${CLASSE_DO_ROTULO} mb-[7px]`}>{parte.nome}</legend>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
+        {grupos.map((g, i) => (
+          <label key={g.nome} className="flex flex-col gap-[7px]">
+            <span className="text-[13.5px] font-semibold text-ardosia-escura">{g.nome}</span>
+            <select value={escolha[i] ?? ""} onChange={(e) => escolher(i, e.target.value)} className={CLASSE_DO_CAMPO}>
+              <option value="" disabled>
+                Escolha
+              </option>
+              {g.opcoes.map((o) => {
+                const situacao = situacaoDaOpcao(i, o, escolha, combinacoes);
+                return (
+                  <option key={o} value={o} disabled={situacao !== "livre"}>
+                    {o}
+                    {situacao === "esgotada" ? " (esgotado)" : situacao === "indisponivel" ? " (indisponível)" : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 // Pagamento de um combo (lib/combos.ts): sem carrinho e sem cupom, uma cobrança só, no cartão (um) ou no PIX. As
 // regras de pagamento são as do checkout do carrinho (components/compra/Checkout.tsx), de onde vêm os campos do cartão.
@@ -62,6 +108,14 @@ export default function CheckoutDoCombo({ combo }: { combo: Combo }) {
   }, []);
   const comVariacoes = combo.componentes.filter((p) => p.tipo === "ITEM" && p.variacoes.length > 0);
   const faltaVariacao = comVariacoes.find((p) => !variacoes[p.id]);
+  // undefined: a parte com tipos de escolha ainda não tem combinação, e volta a faltar.
+  function escolherVariacao(parteId: string, variacaoId: string | undefined) {
+    setVariacoes((v) => {
+      const resto = { ...v };
+      delete resto[parteId];
+      return variacaoId ? { ...resto, [parteId]: variacaoId } : resto;
+    });
+  }
   const pagamentoDisponivel = !!config?.disponivel;
   const maxParcelas = Math.max(1, config?.parcelasMaximas ?? 1);
   const opcoes = useParcelas(total, logado && pagamentoDisponivel && metodo === "CARTAO");
@@ -167,7 +221,10 @@ export default function CheckoutDoCombo({ combo }: { combo: Combo }) {
                 <section className={CARTAO}>
                   <h2 className="font-display text-[17px] font-extrabold">Escolha as opções</h2>
                   <div className="mt-4 flex flex-col gap-4">
-                    {comVariacoes.map((p) => (
+                    {comVariacoes.map((p) =>
+                      (p.eixos?.length ?? 0) > 0 ? (
+                        <EscolhaPorTipo key={p.id} parte={p} aoEscolher={(id) => escolherVariacao(p.id, id)} />
+                      ) : (
                       <label key={p.id} className="flex flex-col gap-[7px]">
                         <span className={CLASSE_DO_ROTULO}>{p.nome}</span>
                         <select value={variacoes[p.id] ?? ""} onChange={(e) => setVariacoes((v) => ({ ...v, [p.id]: e.target.value }))} className={CLASSE_DO_CAMPO}>
@@ -182,7 +239,8 @@ export default function CheckoutDoCombo({ combo }: { combo: Combo }) {
                           ))}
                         </select>
                       </label>
-                    ))}
+                      ),
+                    )}
                   </div>
                 </section>
               )}

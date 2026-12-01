@@ -20,8 +20,11 @@ export type ParteDoCombo = {
   presencial: boolean | null;
   tipoDeItem: "MATERIAL" | "MODULOS" | "OUTROS" | "SKIN" | string | null;
   plataforma: "IMPRESSO" | "DIGITAL" | null;
-  // As variações ativas do item (a camisa P, M, G): quem compra escolhe uma. [] no resto.
-  variacoes: { id: string; nome: string; restantes: number }[];
+  // Os tipos de escolha do item (A-eix-api: Tamanho, Cor…); ausente na API de antes dele e [] no item sem tipos.
+  eixos?: { nome: string; opcoes: string[] }[];
+  // As variações ativas do item (a camisa P, M, G): quem compra escolhe uma. [] no resto. Com eixos, cada uma é uma
+  // combinação, com uma opção por eixo em `opcoes` (lib/escolhaDaVariacao.ts).
+  variacoes: { id: string; nome: string; restantes: number; opcoes?: string[] }[];
 };
 
 export type Combo = {

@@ -8,39 +8,46 @@ import { precoSemCentavosZerados } from "@/lib/format";
 import { LinkParaADescricao } from "@/components/TextoDoProduto";
 import PrazoDeVenda from "../PrazoDeVenda";
 import SugestoesDoProduto from "../sugestoes/SugestoesDoProduto";
+import { combinacaoDa, escolhaInicial, situacaoDaOpcao, temEstoque, textoDaEscolha, trocar, type Escolha } from "@/lib/escolhaDaVariacao";
 
 const MAXIMO = 20;
 
-// Preço, estoque, variações (tamanho), quantidade, entrega e "Adicionar ao carrinho" do produto da loja.
+// Preço, estoque, variações (um grupo por tipo de escolha: Tamanho, Cor…), quantidade, entrega e "Adicionar ao
+// carrinho" do produto da loja. A escolha vai para a combinação cadastrada (lib/escolhaDaVariacao.ts).
 export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaLoja }) {
   const { addItem } = useCart();
-  const variacoes = produto.variacoes.filter((v) => v.opcoes.length > 0);
-  // Começa na primeira opção com estoque de cada variação.
-  const [escolha, setEscolha] = useState<Record<string, string | undefined>>(() =>
-    Object.fromEntries(variacoes.map((v) => [v.nome, v.opcoes.find((o) => !v.esgotadas.includes(o))])),
-  );
+  const { grupos, combinacoes } = produto;
+  const temVariacao = grupos.length > 0;
+  // Já chega com a primeira combinação com estoque.
+  const [escolha, setEscolha] = useState<Escolha>(() => escolhaInicial(grupos, combinacoes));
   const [quantidade, setQuantidade] = useState(1);
 
-  const esgotado = (produto.estoque !== null && produto.estoque <= 0) || variacoes.some((v) => !escolha[v.nome]);
-  const preco = produto.preco === null ? null : precoSemCentavosZerados(produto.preco);
+  const combinacao = temVariacao ? combinacaoDa(escolha, combinacoes) : null;
+  const semCombinacao = temVariacao && !combinacao;
+  const esgotado =
+    (produto.estoque !== null && produto.estoque <= 0) || (temVariacao && !combinacoes.some(temEstoque)) || (!!combinacao && !temEstoque(combinacao));
+  // O preço da combinação (com o acréscimo), ou o do produto quando ela não tem.
+  const valor = combinacao?.preco ?? produto.preco;
+  const preco = valor === null ? null : precoSemCentavosZerados(valor);
   const estoque =
     produto.estoque === null
       ? { texto: "Disponibilidade a confirmar", classe: "bg-nevoa-clara text-ardosia-escura" }
       : esgotado
         ? { texto: "Esgotado", classe: "bg-[#FFF0D9] text-[#8A4B00]" }
         : { texto: "Em estoque", classe: "bg-[#E3F3EA] text-[#13774A]" };
-  const textoDaVariacao = variacoes.map((v) => `${v.nome} ${escolha[v.nome]}`).join(" · ");
+  const textoDaVariacao = textoDaEscolha(grupos, escolha);
 
   function adicionar() {
-    if (!preco || esgotado) return;
+    if (!preco || esgotado || semCombinacao) return;
     addItem(
       {
-        id: `loja:${produto.id}${variacoes.map((v) => `:${escolha[v.nome]}`).join("")}`,
+        // O nome da combinação vem da API ("M / Azul"), o mesmo que as sugestões de venda usam: uma linha só no carrinho.
+        id: `loja:${produto.id}${combinacao ? `:${combinacao.nome}` : ""}`,
         tipo: "loja",
         nome: produto.nome,
         tag: [textoDaVariacao, "Retirar no Quad"].filter(Boolean).join(" · "),
         preco,
-        alvo: { itemId: produto.idNaApi, variacaoId: variacoes.map((v) => v.ids[escolha[v.nome] ?? ""]).find(Boolean) },
+        alvo: { itemId: produto.idNaApi, variacaoId: combinacao?.id },
       },
       quantidade,
     );
@@ -56,28 +63,30 @@ export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaL
       {produto.descricao && <div><LinkParaADescricao className="text-[15px] text-azul-forte hover:text-azul" /></div>}
       {!esgotado && <PrazoDeVenda vendaAte={produto.vendaAte} rotulo="Vendas" className="text-[15px] text-[#3E4A5E]" />}
 
-      {variacoes.map((v) => (
-        <div key={v.nome} role="radiogroup" aria-label={v.nome} className="flex flex-col gap-2.5">
+      {grupos.map((g, i) => (
+        <div key={g.nome} role="radiogroup" aria-label={g.nome} className="flex flex-col gap-2.5">
           <span className="font-display text-[14.5px] font-bold">
-            {v.nome}
-            {escolha[v.nome] && <span className="font-medium text-ardosia"> · {escolha[v.nome]}</span>}
+            {g.nome}
+            {escolha[i] && <span className="font-medium text-ardosia"> · {escolha[i]}</span>}
           </span>
           <div className="flex flex-wrap gap-2">
-            {v.opcoes.map((o) => {
-              const marcada = escolha[v.nome] === o;
-              const semEstoque = v.esgotadas.includes(o);
+            {g.opcoes.map((o) => {
+              const marcada = escolha[i] === o;
+              // Esgotada: riscada. Indisponível: a combinação com o que está escolhido nos outros grupos não existe.
+              const situacao = situacaoDaOpcao(i, o, escolha, combinacoes);
               return (
                 <button
                   key={o}
                   type="button"
                   role="radio"
                   aria-checked={marcada}
-                  disabled={semEstoque}
-                  aria-label={semEstoque ? `${o} (esgotado)` : o}
-                  onClick={() => setEscolha((e) => ({ ...e, [v.nome]: o }))}
-                  className={`h-[46px] min-w-[52px] rounded-[10px] border px-3.5 font-display text-[15px] font-bold transition-colors ${
+                  disabled={situacao !== "livre"}
+                  aria-label={situacao === "esgotada" ? `${o} (esgotado)` : situacao === "indisponivel" ? `${o} (indisponível)` : o}
+                  onClick={() => setEscolha((e) => trocar(e, i, o, combinacoes))}
+                  // Altura mínima, e não fixa: uma frase longa quebra em mais linhas.
+                  className={`min-h-[46px] min-w-[52px] max-w-full break-words rounded-[10px] border px-3.5 py-2 font-display text-[15px] font-bold leading-snug transition-colors ${
                     marcada ? "border-marinho-900 bg-marinho-900 text-white" : "border-linha-forte bg-superficie text-tinta hover:border-azul"
-                  } disabled:cursor-not-allowed disabled:border-linha disabled:bg-nevoa disabled:text-[#97A3B4] disabled:line-through`}
+                  } disabled:cursor-not-allowed disabled:border-linha disabled:bg-nevoa disabled:text-[#97A3B4] ${situacao === "esgotada" ? "disabled:line-through" : "disabled:border-dashed"}`}
                 >
                   {o}
                 </button>
@@ -125,7 +134,12 @@ export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaL
         </span>
       </div>
 
-      <BotoesDeCompra adicionar={adicionar} desabilitado={!preco || esgotado} rotuloDesabilitado={esgotado ? "Esgotado" : "Preço a confirmar"} tema="claro" />
+      <BotoesDeCompra
+        adicionar={adicionar}
+        desabilitado={!preco || esgotado || semCombinacao}
+        rotuloDesabilitado={esgotado ? "Esgotado" : semCombinacao ? "Combinação indisponível" : "Preço a confirmar"}
+        tema="claro"
+      />
       <SugestoesDoProduto alvo={produto.idNaApi ? `ITEM:${produto.idNaApi}` : null} esgotado={esgotado} className="mt-4" />
     </>
   );

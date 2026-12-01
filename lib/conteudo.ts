@@ -2,6 +2,8 @@
 // planos das Mentorias e produtos da Loja. Fica aqui até existir um painel ou CMS com os mesmos campos.
 // `exemplo: true` = registro ilustrativo, que aparece no site com o selo "Exemplo ilustrativo".
 
+import type { Combinacao, GrupoDeEscolha } from "./escolhaDaVariacao";
+
 // ---------- Banners do carrossel da Home ----------
 // tipo "danilo": composição institucional feita no próprio site (foto do Danilo + total de aprovados, quando confirmado).
 // tipo "imagem": arte da designer. Sem arte ainda (imagem vazia), mostra o título sobre o fundo escuro.
@@ -248,8 +250,10 @@ export type ProdutoDaLoja = {
   imagemUrl: string | null;
   // Até quando se vende (ISO-8601 UTC, da API; recado de 19/11/2026); null = sem prazo marcado.
   vendaAte?: string | null;
-  // esgotadas: opções sem estoque (aparecem, mas não podem ser escolhidas).
-  variacoes: { nome: string; opcoes: string[]; esgotadas: string[]; ids: Record<string, string> }[];
+  // Os tipos de escolha (Tamanho, Cor…) e as combinações cadastradas, cada uma com o id, o estoque e o preço dela, em
+  // reais (lib/escolhaDaVariacao.ts). Sem variação, os dois vazios.
+  grupos: GrupoDeEscolha[];
+  combinacoes: Combinacao[];
   exemplo?: boolean;
 };
 

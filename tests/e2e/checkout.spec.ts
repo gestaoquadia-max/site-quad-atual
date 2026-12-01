@@ -133,6 +133,23 @@ test("produto da loja vai para o carrinho com o tamanho, a quantidade e a retira
   await expect(page.getByRole("radio", { name: /Retirar no Quad/ })).toHaveAttribute("aria-checked", "true");
 });
 
+// Produto com dois tipos de escolha (A-eix-api): Tamanho e Cor, cada um no seu grupo, e o carrinho com os dois.
+test("produto com Tamanho e Cor vai para o carrinho com as duas escolhas", async ({ page }) => {
+  await page.goto("/loja");
+  const produto = page.locator('main a[href^="/loja/"]').filter({ hasText: "Tamanho" }).filter({ hasText: "Cor" }).first();
+  test.skip((await produto.count()) === 0, "A vitrine da API não tem produto da loja com Tamanho e Cor agora.");
+  await produto.click();
+  await expect(page).toHaveURL(/\/loja\/.+/);
+  const nome = (await page.getByRole("heading", { level: 1 }).textContent())!.trim();
+  // Já chega com uma combinação com estoque: um tamanho e uma cor marcados.
+  const tamanho = (await page.getByRole("radiogroup", { name: "Tamanho" }).locator('[role=radio][aria-checked="true"]').textContent())!.trim();
+  const cor = (await page.getByRole("radiogroup", { name: "Cor" }).locator('[role=radio][aria-checked="true"]').textContent())!.trim();
+  await page.getByRole("button", { name: "Adicionar ao carrinho" }).click();
+  await expect(page.getByRole("status")).toContainText("adicionado ao carrinho");
+  await page.goto("/carrinho");
+  await expect(page.locator("main li").filter({ hasText: nome })).toContainText(`Tamanho ${tamanho} · Cor ${cor}`);
+});
+
 test("comprar agora põe o item no carrinho e abre o checkout", async ({ page }) => {
   await page.goto("/loja");
   const produto = page.locator('main a[href^="/loja/"]').first();
