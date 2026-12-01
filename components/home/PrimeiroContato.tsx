@@ -40,10 +40,12 @@ const CORES = BLACK_FRIDAY.site
       fundo: "bg-[linear-gradient(180deg,#0B1A36_0%,#081530_100%)]",
       brilho: "bg-[radial-gradient(45%_60%_at_80%_35%,rgba(43,123,255,0.30),transparent_70%)]",
       destaque: "bg-[linear-gradient(100deg,#7CC4FF_0%,#2B7BFF_100%)]",
-      textoDestaque: "text-[#0B63F6]",
+      // A faixa "Escolha o seu concurso" no azul do site, no lugar do branco (pedido de 01/12/2026): o destaque e o
+      // "Ainda não decidi" no azul claro, para ler sobre o escuro.
+      textoDestaque: "text-[#5AA2FF]",
       botao: "bg-[#0B63F6] hover:bg-[#2B7BFF] shadow-[0_18px_40px_-16px_rgba(11,99,246,0.9)]",
-      faixa: "bg-[#F4F7FC] text-[#0F172A]",
-      indeciso: "border-[#60A5FA] text-[#2B7BFF] hover:border-[#0B63F6] hover:text-[#0B63F6]",
+      faixa: "bg-[linear-gradient(100deg,#123A7A_0%,#0E2A5C_55%,#0B1F45_100%)] text-white border border-[rgba(111,174,255,0.2)] shadow-[0_24px_50px_-30px_rgba(11,99,246,0.7)]",
+      indeciso: "border-[#60A5FA] text-[#7CC4FF] hover:border-[#9DD2FF] hover:text-white",
       barra: "bg-[linear-gradient(90deg,#0B1A36,#0E2A5C)] text-white",
       rotuloDaBarra: "text-[#7CC4FF]",
       dia: "text-[#5AA2FF]",
