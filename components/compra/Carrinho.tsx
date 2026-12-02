@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import InsigniaDaTurma from "../turmas/InsigniaDaTurma";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { temQuantidade, useCart, type CartItem } from "@/lib/cart";
 import { formatarValor, parsePreco } from "@/lib/format";
 import { validarCompra, type Carreira, type FormatoDeEstudo } from "@/lib/simulados";
@@ -77,7 +77,11 @@ function Quantidade({ item }: { item: CartItem }) {
       >
         +
       </button>
-      {noLimite && <span className="px-2 text-[12px] text-ardosia">Máximo em estoque</span>}
+      {noLimite && (
+        <span className={`px-2 text-[12px] ${item.maximo === 0 ? "font-semibold text-[#B42323]" : "text-ardosia"}`}>
+          {item.maximo === 0 ? "Esgotado agora" : "Máximo em estoque"}
+        </span>
+      )}
     </div>
   );
 }
@@ -99,7 +103,15 @@ export default function Carrinho({
   imagens?: Record<string, string>;
   capaDosSimulados?: string;
 }) {
-  const { items, removeItem, totalCount, totalValor, temItemSobConsulta, carregado } = useCart();
+  const { items, removeItem, totalCount, totalValor, temItemSobConsulta, carregado, atualizarEstoques } = useCart();
+  // Ao abrir o carrinho, o estoque de agora das camisas e dos impressos (lib/cart.tsx): o limite vale também para o
+  // carrinho montado antes dele e para o estoque que mudou desde que o item entrou.
+  const estoqueConferido = useRef(false);
+  useEffect(() => {
+    if (!carregado || estoqueConferido.current) return;
+    estoqueConferido.current = true;
+    atualizarEstoques(items);
+  }, [carregado, atualizarEstoques, items]);
   const [entrega, setEntrega] = useState<"retirada">("retirada");
   const fisicos = items.filter(ehFisico);
   const indisponiveis = new Map(items.map((i) => [i.id, motivoDaIndisponibilidade(i, carreiras)]));

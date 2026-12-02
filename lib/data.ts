@@ -46,7 +46,8 @@ export type Turma = {
 
 // Um formato do material: o item da API que o vende (o mesmo nos dois formatos, na API nova), o preço e se dá para
 // comprar. `indisponivel`: o digital cadastrado cujo PDF ainda não chegou (a API mostra e não vende).
-export type OfertaDoMaterial = { slug: string; idNaApi: string; preco: string; esgotado: boolean; indisponivel?: boolean };
+// estoque: o do impresso (null no digital e sem controle de estoque); é o máximo da quantidade no carrinho.
+export type OfertaDoMaterial = { slug: string; idNaApi: string; preco: string; esgotado: boolean; indisponivel?: boolean; estoque?: number | null };
 
 export type Produto = {
   slug: string;

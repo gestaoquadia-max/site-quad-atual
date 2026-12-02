@@ -85,6 +85,7 @@ export default function CompraDoMaterial({ produto }: { produto: Produto }) {
             preco: oferta.preco,
             formato,
             alvo: oferta.idNaApi ? alvoDaOferta(oferta, formato) : undefined,
+            maximo: formato === "impresso" ? oferta.estoque : undefined,
           });
         }}
       />

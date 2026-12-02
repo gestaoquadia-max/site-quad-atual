@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { buscarEstoque, type EstoqueDoItem } from "@/lib/estoque";
 import type { ProdutoDaLoja } from "@/lib/conteudo";
 import { useCart } from "@/lib/cart";
 import BotoesDeCompra from "../BotoesDeCompra";
@@ -8,29 +9,56 @@ import { precoSemCentavosZerados } from "@/lib/format";
 import { LinkParaADescricao } from "@/components/TextoDoProduto";
 import PrazoDeVenda from "../PrazoDeVenda";
 import SugestoesDoProduto from "../sugestoes/SugestoesDoProduto";
-import { combinacaoDa, escolhaInicial, situacaoDaOpcao, temEstoque, textoDaEscolha, trocar, type Escolha } from "@/lib/escolhaDaVariacao";
+import { combinacaoDa, escolhaInicial, situacaoDaOpcao, temEstoque, textoDaEscolha, trocar, type Combinacao, type Escolha } from "@/lib/escolhaDaVariacao";
 
 const MAXIMO = 20;
 
 // Preço, estoque, variações (um grupo por tipo de escolha: Tamanho, Cor…), quantidade, entrega e "Adicionar ao
 // carrinho" do produto da loja. A escolha vai para a combinação cadastrada (lib/escolhaDaVariacao.ts).
+// As combinações da página com o estoque de agora (a que a API não mandou fica como estava).
+function comEstoqueDeAgora(combinacoes: Combinacao[], e: EstoqueDoItem): Combinacao[] {
+  return combinacoes.map((c) => (c.id in e.porVariacao ? { ...c, restantes: e.porVariacao[c.id] } : c));
+}
+
 export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaLoja }) {
   const { addItem, items } = useCart();
-  const { grupos, combinacoes } = produto;
+  const { idNaApi, grupos, combinacoes: daPagina } = produto;
   const temVariacao = grupos.length > 0;
   // Já chega com a primeira combinação com estoque.
-  const [escolha, setEscolha] = useState<Escolha>(() => escolhaInicial(grupos, combinacoes));
+  const [escolha, setEscolha] = useState<Escolha>(() => escolhaInicial(grupos, daPagina));
   const [quantidade, setQuantidade] = useState(1);
+  // O estoque de agora, lido da API ao abrir a página (pedido de 02/12/2026): a página pode ter sido gerada minutos
+  // antes. Até ele chegar (ou sem resposta), o da página.
+  const [agora, setAgora] = useState<EstoqueDoItem | null>(null);
+  useEffect(() => {
+    if (!idNaApi) return;
+    let ativo = true;
+    buscarEstoque(idNaApi).then((e) => {
+      if (!ativo || !e) return;
+      setAgora(e);
+      // A combinação marcada esgotou depois que a página foi gerada: vai para a primeira que ainda tem estoque.
+      const atualizadas = comEstoqueDeAgora(daPagina, e);
+      setEscolha((atual) => {
+        const marcada = combinacaoDa(atual, atualizadas);
+        return marcada && !temEstoque(marcada) ? escolhaInicial(grupos, atualizadas) : atual;
+      });
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [idNaApi, daPagina, grupos]);
+  const combinacoes = agora ? comEstoqueDeAgora(daPagina, agora) : daPagina;
+  const estoqueDoProduto = agora ? agora.restantes : produto.estoque;
 
   const combinacao = temVariacao ? combinacaoDa(escolha, combinacoes) : null;
   const semCombinacao = temVariacao && !combinacao;
   const esgotado =
-    (produto.estoque !== null && produto.estoque <= 0) || (temVariacao && !combinacoes.some(temEstoque)) || (!!combinacao && !temEstoque(combinacao));
+    (estoqueDoProduto !== null && estoqueDoProduto <= 0) || (temVariacao && !combinacoes.some(temEstoque)) || (!!combinacao && !temEstoque(combinacao));
   // O preço da combinação (com o acréscimo), ou o do produto quando ela não tem.
   const valor = combinacao?.preco ?? produto.preco;
   const preco = valor === null ? null : precoSemCentavosZerados(valor);
   const estoque =
-    produto.estoque === null
+    estoqueDoProduto === null
       ? { texto: "Disponibilidade a confirmar", classe: "bg-nevoa-clara text-ardosia-escura" }
       : esgotado
         ? { texto: "Esgotado", classe: "bg-[#FFF0D9] text-[#8A4B00]" }
@@ -41,7 +69,7 @@ export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaL
 
   // A quantidade não passa do estoque da combinação escolhida (ou do produto, sem variação), descontado o que já está
   // no carrinho (pedido de 02/12/2026). Sem estoque informado pela API, o limite de sempre (MAXIMO).
-  const estoqueDaEscolha = temVariacao ? (combinacao?.restantes ?? null) : produto.estoque;
+  const estoqueDaEscolha = temVariacao ? (combinacao?.restantes ?? null) : estoqueDoProduto;
   const noCarrinho = items.find((i) => i.id === idDaLinha)?.quantidade ?? 0;
   const podeAdicionar = Math.min(MAXIMO, estoqueDaEscolha ?? MAXIMO) - noCarrinho;
   const limiteNoCarrinho = !esgotado && !semCombinacao && estoqueDaEscolha !== null && podeAdicionar <= 0;

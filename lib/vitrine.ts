@@ -941,7 +941,7 @@ function paraMaterial(itens: ItemDaVitrine[]): Produto {
       const { item, oferta } = porFormato.get(f)!;
       return [
         f,
-        { slug: slugDa(item), idNaApi: item.id, preco: precoEmTexto(emReais(oferta.preco)), esgotado: oferta.esgotado, indisponivel: oferta.indisponivel },
+        { slug: slugDa(item), idNaApi: item.id, preco: precoEmTexto(emReais(oferta.preco)), esgotado: oferta.esgotado, indisponivel: oferta.indisponivel, estoque: f === "impresso" ? item.restantes : null },
       ];
     }),
   ) as Produto["ofertas"];

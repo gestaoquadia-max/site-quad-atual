@@ -6,6 +6,7 @@ import { parsePreco } from "./format";
 import { esvaziarCarrinhoDoServidor, type Alvo } from "./loja";
 import { atualizarVagas } from "./vagas";
 import { adicionarAoCarrinho, type ItemDoAnalytics } from "./analytics";
+import { buscarEstoque, estoqueDaEscolha } from "./estoque";
 
 const CATEGORIA_NO_ANALYTICS: Record<CartItem["tipo"], string> = {
   produto: "Material",
@@ -74,6 +75,8 @@ type CartContextValue = {
   clear: () => void;
   // Tira do carrinho os itens já comprados (no checkout, que cuida das reservas do servidor); os outros ficam.
   tirarComprados: (ids: string[]) => void;
+  // Confere na API o estoque de agora das camisas e dos impressos e ajusta o máximo e a quantidade de cada linha.
+  atualizarEstoques: (itens: CartItem[]) => Promise<void>;
   totalCount: number;
   totalValor: number;
   temItemSobConsulta: boolean;
@@ -116,7 +119,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (!carregado) return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   }, [items, carregado]);
-
   function addItem(item: Omit<CartItem, "quantidade">, quantidade = 1) {
     adicionarAoCarrinho(paraOAnalytics({ ...item, quantidade }));
     clearTimeout(temporizadorDoAviso.current);
@@ -146,6 +148,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
     liberarReservasDoServidor();
   }
 
+  // Confere na API o estoque de agora dos itens com quantidade (camisa, material impresso) e o grava como o máximo de
+  // cada linha, baixando a quantidade que passar dele (pedido de 02/12/2026): vale para o carrinho montado antes do
+  // limite e para o estoque que mudou desde que o item entrou. Chamado pela página do carrinho e pelo checkout.
+  const atualizarEstoques = useCallback(async (itens: CartItem[]) => {
+    const comEstoque = itens.filter((i) => temQuantidade(i) && i.alvo?.itemId);
+    const ids = [...new Set(comEstoque.map((i) => i.alvo!.itemId!))];
+    if (ids.length === 0) return;
+    const lidos = new Map(await Promise.all(ids.map(async (id) => [id, await buscarEstoque(id)] as const)));
+    setItems((prev) =>
+      prev.map((i) => {
+        const lido = i.alvo?.itemId && temQuantidade(i) ? lidos.get(i.alvo.itemId) : null;
+        if (!lido) return i;
+        const maximo = estoqueDaEscolha(lido, i.alvo!.variacaoId);
+        if (maximo === undefined) return i;
+        return { ...i, maximo, quantidade: dentroDoMaximo(i.quantidade, maximo) };
+      }),
+    );
+  }, []);
+
   const clear = useCallback(() => setItems([]), []);
   const tirarComprados = useCallback((ids: string[]) => setItems((prev) => prev.filter((i) => !ids.includes(i.id))), []);
   const fecharAviso = useCallback(() => setAviso(null), []);
@@ -159,7 +180,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   return (
     <CartContext.Provider
-      value={{ items, addItem, removeItem, updateQuantidade, clear, tirarComprados, totalCount, totalValor, temItemSobConsulta, carregado, aviso, fecharAviso }}
+      value={{
+        items,
+        addItem,
+        removeItem,
+        updateQuantidade,
+        clear,
+        tirarComprados,
+        atualizarEstoques,
+        totalCount,
+        totalValor,
+        temItemSobConsulta,
+        carregado,
+        aviso,
+        fecharAviso,
+      }}
     >
       {children}
     </CartContext.Provider>
