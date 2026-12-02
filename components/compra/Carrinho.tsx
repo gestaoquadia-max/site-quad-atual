@@ -22,6 +22,9 @@ export const ROTULO_DO_TIPO: Record<CartItem["tipo"], string> = {
 // Simulado no carrinho que deixou de estar à venda (edição despublicada, esgotada, formato retirado...).
 // Sem os dados da API (carreiras = null), não bloqueia: a compra é conferida de novo no pagamento.
 export function motivoDaIndisponibilidade(item: CartItem, carreiras: Carreira[] | null): string | null {
+  // Camisa ou impresso que esgotou depois de entrar no carrinho (o estoque de agora, lib/cart.tsx): não segue para o
+  // pagamento (pedido de 02/12/2026).
+  if (item.maximo === 0) return "Esgotado.";
   if (!item.simulado || !carreiras) return null;
   const { carreira, edicao, modalidade, edicoesDoCombo } = item.simulado;
   const tipo = modalidade as "presencial" | FormatoDeEstudo;

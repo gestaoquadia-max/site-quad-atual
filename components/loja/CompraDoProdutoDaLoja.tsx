@@ -136,6 +136,8 @@ export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaL
         </div>
       ))}
 
+      {/* Esgotado: sem a quantidade, que não teria para onde ir (pedido de 02/12/2026). */}
+      {!esgotado && (
       <div className="flex flex-col gap-2.5">
         <span className="font-display text-[14.5px] font-bold" id="quantidade-rotulo">
           Quantidade
@@ -159,6 +161,7 @@ export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaL
           </span>
         )}
       </div>
+      )}
 
       <div role="radiogroup" aria-labelledby="entrega-rotulo" className="flex flex-col gap-2 rounded-[14px] border border-linha bg-superficie shadow-cartao p-4">
         <span id="entrega-rotulo" className="font-display text-[15px] font-extrabold">
