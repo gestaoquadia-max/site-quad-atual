@@ -9,9 +9,9 @@ import { ehKit } from "@/lib/materiais";
 import { EM_ESPERA } from "@/lib/em-espera";
 import { BLACK_FRIDAY } from "@/lib/black-friday";
 import { useVeAreasEmEspera } from "@/components/AreaEmEspera";
-import { LINK_DAS_MENTORIAS } from "@/lib/conteudo";
 import { useCart } from "@/lib/cart";
 import { useUsuarioAtual } from "@/lib/usuario";
+import { CONCURSOS_DAS_MENTORIAS } from "@/lib/conteudo";
 import NewsTicker, { type TomDoTopo } from "./NewsTicker";
 import BuscaDoSite from "./BuscaDoSite";
 import NavMegaMenu, { ITENS_NO_MENU, type MegaMenuFeatured, type MegaMenuItem } from "./NavMegaMenu";
@@ -136,19 +136,16 @@ function montarLinks(turmas: Turma[], eventos: Evento[], materiais: Produto[], t
       href: "/mentorias",
       label: "Mentorias do Quad",
       menu: {
-        rotulo: "Planos",
-        items: [
-          { href: `${LINK_DAS_MENTORIAS}#mentoria`, nome: "Mentoria", meta: "12 meses de acesso" },
-          { href: `${LINK_DAS_MENTORIAS}#plus`, nome: "Mentoria+", meta: "3 meses de acesso", status: "aberta" },
-          { href: `${LINK_DAS_MENTORIAS}#comparativo`, nome: "Combo Mentoria + Mentoria Plus", meta: "12 meses + 3 meses Plus" },
-        ],
+        rotulo: "Concursos",
+        // A Mentoria de cada concurso (lib/conteudo.ts): a página já chega com ele escolhido.
+        items: CONCURSOS_DAS_MENTORIAS.map((c) => ({ href: `/mentorias?concurso=${c.id}#planos`, nome: `Mentoria ${c.titulo}`, meta: "12 meses de acesso" })),
         // O destaque de antes da Black Friday (voltou em 01/12/2026).
         featured: {
           eyebrow: "Mentorias do Quad",
           title: "Você estuda. O Quad direciona.",
           desc: "Estratégia, cronograma personalizado e análise de desempenho para uma preparação direcionada ao seu concurso.",
           ctaLabel: "Saiba mais sobre a mentoria",
-          ctaHref: LINK_DAS_MENTORIAS,
+          ctaHref: "/mentorias",
           tom: TOM_DAS_MENTORIAS,
         },
         viewAllHref: "/mentorias",

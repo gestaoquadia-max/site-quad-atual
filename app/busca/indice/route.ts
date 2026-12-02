@@ -87,8 +87,6 @@ export async function GET() {
     })),
     // Os planos das Mentorias são fixos (como no menu do topo), sem preço aqui: o preço fica na página delas.
     { tipo: "mentoria", titulo: "Mentoria", detalhe: "12 meses de acesso", href: "/mentorias", termos: "mentorias do quad cronograma estrategia" },
-    { tipo: "mentoria", titulo: "Mentoria+", detalhe: "3 meses de acesso", href: "/mentorias", termos: "mentoria plus mentorias do quad" },
-    { tipo: "mentoria", titulo: "Combo Mentoria + Mentoria Plus", detalhe: "12 meses + 3 meses Plus", href: "/mentorias", termos: "mentorias do quad" },
     ...(loja ?? []).map((p) => ({
       tipo: "loja" as const,
       titulo: p.nome,

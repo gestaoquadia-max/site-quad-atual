@@ -1,6 +1,5 @@
 import Trilha from "@/components/Trilha";
 import PlanosDasMentorias from "@/components/mentorias/PlanosDasMentorias";
-import { LINK_DAS_MENTORIAS } from "@/lib/conteudo";
 import { metadadosDaPagina } from "@/lib/seo";
 import PaginaEmEspera from "@/components/PaginaEmEspera";
 import { blackLiberada } from "@/lib/black/liberada";
@@ -13,17 +12,10 @@ export const metadata = metadadosDaPagina({
 });
 
 // As mentorias são vendidas na Tutory: esta página explica a mentoria e, na escolha do concurso e do plano
-// (PlanosDasMentorias), leva ao checkout certo. A landing própria (LINK_DAS_MENTORIAS) segue no "Saiba mais".
+// (PlanosDasMentorias), leva ao checkout certo. Os botões levam à escolha (#planos), não mais à landing própria.
 
-function SetaParaFora() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M5 11L11 5M6 5h5v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
-// Textos da página das mentorias (LINK_DAS_MENTORIAS), em 31/10/2026: o ciclo de 6 etapas e o que está incluso.
+// Textos da landing das mentorias, em 31/10/2026: o ciclo de 6 etapas e o que está incluso.
 const INCLUSO = [
   "Curso online gravado em estúdio",
   "Materiais teóricos em PDF",
@@ -90,15 +82,8 @@ export default async function MentoriasPage({ searchParams }: { searchParams: Pr
                 mentoria é montada para um concurso específico, com curso, PDFs, cronograma, Raio-X de desempenho e ajuste depois do edital.
               </p>
               <div className="flex flex-wrap gap-3">
-                <a href={LINK_DAS_MENTORIAS} target="_blank" rel="noopener" className={BOTAO_VINHO}>
-                  Saiba mais sobre a mentoria
-                  <SetaParaFora />
-                  <span className="sr-only">(abre em nova aba)</span>
-                </a>
-                <a
-                  href="#planos"
-                  className="inline-flex h-[58px] items-center whitespace-nowrap rounded-[11px] border border-white/20 px-[26px] font-display text-[16px] font-bold text-white transition-colors hover:border-[#E8A3AE] hover:bg-white/[0.04] hover:text-white"
-                >
+                {/* Sem o "Saiba mais" da landing própria, que virou a demonstração da Black (02/12/2026). */}
+                <a href="#planos" className={BOTAO_VINHO}>
                   Escolher minha mentoria
                 </a>
               </div>
@@ -132,7 +117,6 @@ export default async function MentoriasPage({ searchParams }: { searchParams: Pr
                 </li>
               ))}
             </ul>
-            <p className="mt-6 text-[14px] text-[#B9B0C4]">A Mentoria+ soma a tudo isso o acompanhamento premium por 3 meses. Compare os planos abaixo.</p>
           </div>
         </div>
       </section>
@@ -147,8 +131,8 @@ export default async function MentoriasPage({ searchParams }: { searchParams: Pr
               Tenha direção para saber onde ir. Dados para entender sua evolução. E acompanhamento para continuar avançando.
             </p>
           </div>
-          <a href={LINK_DAS_MENTORIAS} target="_blank" rel="noopener" className={BOTAO_VINHO}>
-            Saiba mais sobre a mentoria<span className="sr-only"> (abre em nova aba)</span>
+          <a href="#planos" className={BOTAO_VINHO}>
+            Escolher minha mentoria
           </a>
         </div>
       </section>
