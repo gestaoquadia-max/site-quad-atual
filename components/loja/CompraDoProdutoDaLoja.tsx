@@ -15,7 +15,7 @@ const MAXIMO = 20;
 // Preço, estoque, variações (um grupo por tipo de escolha: Tamanho, Cor…), quantidade, entrega e "Adicionar ao
 // carrinho" do produto da loja. A escolha vai para a combinação cadastrada (lib/escolhaDaVariacao.ts).
 export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaLoja }) {
-  const { addItem } = useCart();
+  const { addItem, items } = useCart();
   const { grupos, combinacoes } = produto;
   const temVariacao = grupos.length > 0;
   // Já chega com a primeira combinação com estoque.
@@ -36,21 +36,33 @@ export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaL
         ? { texto: "Esgotado", classe: "bg-[#FFF0D9] text-[#8A4B00]" }
         : { texto: "Em estoque", classe: "bg-[#E3F3EA] text-[#13774A]" };
   const textoDaVariacao = textoDaEscolha(grupos, escolha);
+  // O mesmo id que a linha do carrinho usa: o nome da combinação vem da API ("M / Azul"), o mesmo das sugestões de venda.
+  const idDaLinha = `loja:${produto.id}${combinacao ? `:${combinacao.nome}` : ""}`;
+
+  // A quantidade não passa do estoque da combinação escolhida (ou do produto, sem variação), descontado o que já está
+  // no carrinho (pedido de 02/12/2026). Sem estoque informado pela API, o limite de sempre (MAXIMO).
+  const estoqueDaEscolha = temVariacao ? (combinacao?.restantes ?? null) : produto.estoque;
+  const noCarrinho = items.find((i) => i.id === idDaLinha)?.quantidade ?? 0;
+  const podeAdicionar = Math.min(MAXIMO, estoqueDaEscolha ?? MAXIMO) - noCarrinho;
+  const limiteNoCarrinho = !esgotado && !semCombinacao && estoqueDaEscolha !== null && podeAdicionar <= 0;
+  // Ao trocar a escolha, a quantidade cai para dentro do novo limite.
+  const qtd = Math.max(1, Math.min(quantidade, podeAdicionar));
 
   function adicionar() {
-    if (!preco || esgotado || semCombinacao) return;
+    if (!preco || esgotado || semCombinacao || limiteNoCarrinho) return;
     addItem(
       {
-        // O nome da combinação vem da API ("M / Azul"), o mesmo que as sugestões de venda usam: uma linha só no carrinho.
-        id: `loja:${produto.id}${combinacao ? `:${combinacao.nome}` : ""}`,
+        id: idDaLinha,
         tipo: "loja",
         nome: produto.nome,
         tag: [textoDaVariacao, "Retirar no Quad"].filter(Boolean).join(" · "),
         preco,
         alvo: { itemId: produto.idNaApi, variacaoId: combinacao?.id },
+        maximo: estoqueDaEscolha,
       },
-      quantidade,
+      qtd,
     );
+    setQuantidade(1);
   }
 
   return (
@@ -101,16 +113,23 @@ export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaL
           Quantidade
         </span>
         <div role="group" aria-labelledby="quantidade-rotulo" className="inline-flex items-center self-start rounded-[11px] border border-linha-forte bg-superficie">
-          <button type="button" aria-label="Diminuir" disabled={quantidade <= 1} onClick={() => setQuantidade((q) => Math.max(1, q - 1))} className="h-[46px] w-[46px] text-xl disabled:opacity-40">
+          <button type="button" aria-label="Diminuir" disabled={qtd <= 1} onClick={() => setQuantidade(Math.max(1, qtd - 1))} className="h-[46px] w-[46px] text-xl disabled:opacity-40">
             −
           </button>
           <span aria-live="polite" className="min-w-9 text-center font-display text-base font-extrabold">
-            {quantidade}
+            {qtd}
           </span>
-          <button type="button" aria-label="Aumentar" disabled={quantidade >= MAXIMO} onClick={() => setQuantidade((q) => Math.min(MAXIMO, q + 1))} className="h-[46px] w-[46px] text-xl disabled:opacity-40">
+          <button type="button" aria-label="Aumentar" disabled={qtd >= podeAdicionar} onClick={() => setQuantidade(Math.min(podeAdicionar, qtd + 1))} className="h-[46px] w-[46px] text-xl disabled:opacity-40">
             +
           </button>
         </div>
+        {/* O estoque da escolha, da API (e quanto dele já está no carrinho). */}
+        {!esgotado && !semCombinacao && estoqueDaEscolha !== null && (
+          <span className="text-[13.5px] text-ardosia">
+            {estoqueDaEscolha === 1 ? "Resta 1 em estoque" : `Restam ${estoqueDaEscolha} em estoque`}
+            {noCarrinho > 0 && ` · ${noCarrinho} já no seu carrinho`}
+          </span>
+        )}
       </div>
 
       <div role="radiogroup" aria-labelledby="entrega-rotulo" className="flex flex-col gap-2 rounded-[14px] border border-linha bg-superficie shadow-cartao p-4">
@@ -136,8 +155,10 @@ export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaL
 
       <BotoesDeCompra
         adicionar={adicionar}
-        desabilitado={!preco || esgotado || semCombinacao}
-        rotuloDesabilitado={esgotado ? "Esgotado" : semCombinacao ? "Combinação indisponível" : "Preço a confirmar"}
+        desabilitado={!preco || esgotado || semCombinacao || limiteNoCarrinho}
+        rotuloDesabilitado={
+          esgotado ? "Esgotado" : semCombinacao ? "Combinação indisponível" : limiteNoCarrinho ? "Todo o estoque já está no carrinho" : "Preço a confirmar"
+        }
         tema="claro"
       />
       <SugestoesDoProduto alvo={produto.idNaApi ? `ITEM:${produto.idNaApi}` : null} esgotado={esgotado} className="mt-4" />

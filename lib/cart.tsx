@@ -53,8 +53,17 @@ export type CartItem = {
   imagem?: string;
   // O que reservar no carrinho do servidor, quando não dá para deduzir do id (ex.: tamanho da camisa). Ver alvoDoItem.
   alvo?: Alvo;
+  // O estoque da API quando o item entrou no carrinho (produto da loja: o da combinação escolhida). A quantidade não
+  // passa dele, nem somando o que já estava no carrinho (pedido de 02/12/2026). Sem ele, sem limite no site: quem
+  // confere de vez é a reserva do servidor, no checkout.
+  maximo?: number | null;
   quantidade: number;
 };
+
+// A quantidade dentro do estoque do item (mínimo 1).
+function dentroDoMaximo(quantidade: number, maximo: number | null | undefined) {
+  return maximo == null ? quantidade : Math.max(1, Math.min(quantidade, maximo));
+}
 
 type CartContextValue = {
   items: CartItem[];
@@ -118,9 +127,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (existente) {
         // Sem quantidade (turma, evento, simulado): fica a escolha mais recente, como a outra variação do evento.
         if (!temQuantidade(item)) return prev.map((i) => (i.id === item.id ? { ...item, quantidade: 1 } : i));
-        return prev.map((i) => (i.id === item.id ? { ...i, quantidade: i.quantidade + quantidade } : i));
+        // O estoque mais recente (o do item que acabou de entrar) vale para a linha toda.
+        const maximo = item.maximo ?? existente.maximo;
+        return prev.map((i) => (i.id === item.id ? { ...i, maximo, quantidade: dentroDoMaximo(i.quantidade + quantidade, maximo) } : i));
       }
-      return [...prev, { ...item, quantidade: temQuantidade(item) ? quantidade : 1 }];
+      return [...prev, { ...item, quantidade: temQuantidade(item) ? dentroDoMaximo(quantidade, item.maximo) : 1 }];
     });
   }
 
@@ -131,7 +142,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   function updateQuantidade(id: string, quantidade: number) {
     if (quantidade < 1) return;
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantidade } : i)));
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantidade: dentroDoMaximo(quantidade, i.maximo) } : i)));
     liberarReservasDoServidor();
   }
 

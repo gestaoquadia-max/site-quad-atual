@@ -52,6 +52,7 @@ const SELO = "inline-flex h-5 items-center rounded-[5px] px-[7px] text-[10.5px] 
 
 function Quantidade({ item }: { item: CartItem }) {
   const { updateQuantidade } = useCart();
+  const noLimite = item.maximo != null && item.quantidade >= item.maximo;
   return (
     <div className="mt-2 inline-flex items-center rounded-[9px] border border-linha-forte">
       <button
@@ -69,11 +70,14 @@ function Quantidade({ item }: { item: CartItem }) {
       <button
         type="button"
         onClick={() => updateQuantidade(item.id, item.quantidade + 1)}
+        // No estoque do item (item.maximo, lib/cart.tsx), o "+" desliga.
+        disabled={noLimite}
         aria-label={`Aumentar quantidade de ${item.nome}`}
-        className="grid h-8 w-8 place-items-center text-ardosia transition-colors hover:text-tinta"
+        className="grid h-8 w-8 place-items-center text-ardosia transition-colors hover:text-tinta disabled:opacity-40"
       >
         +
       </button>
+      {noLimite && <span className="px-2 text-[12px] text-ardosia">Máximo em estoque</span>}
     </div>
   );
 }
