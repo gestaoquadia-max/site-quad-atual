@@ -330,11 +330,26 @@ export default function CentralDeSimulados({
     irAoPainel();
   }
 
-  // O simulado extra vai ao carrinho como material (o mesmo de CompraDoMaterial), pelo item do formato na API.
+  // O simulado extra vai ao carrinho como material (o mesmo de CompraDoMaterial), pelo item do formato na API. O combo
+  // de simulados (lib/vitrine.ts) vai como o simulado em PDF que ele é na API.
   function comprarExtra(p: Produto, f: FormatoDoMaterial) {
     const oferta = ofertaDo(p, f);
     if (!oferta || !aVenda(oferta)) return;
     setAviso(null);
+    const simulado = extras.find((x) => x.produto === p)?.simulado;
+    if (simulado) {
+      addItem({
+        id: `produto:simulado:${simulado}`,
+        tipo: "produto",
+        nome: p.nome,
+        tag: "PDF · Download na área do aluno",
+        preco: oferta.preco,
+        formato: "digital",
+        imagem: p.imagem,
+        alvo: { atividade: { tipo: "SIMULADO", id: simulado } },
+      });
+      return;
+    }
     addItem({
       id: `${idDoItem("produto", oferta.slug)}${f === "impresso" ? ":impresso" : ""}`,
       tipo: "produto",

@@ -705,6 +705,11 @@ async function idsDosSimuladosEmCombos(): Promise<Set<string>> {
 // Materiais da Black e fica fora da Central de Simulados, onde viraria uma edição solta da carreira.
 const ehDaBlack = (a: AtividadeDaVitrine) => a.black === true;
 
+// "COMBO DE 5 SIMULADOS SD PMBA" (cadastrados como simulado em PDF na Black, 27/11/2026): um simulado só na API, com
+// os PDFs de 5 simulados. Não é uma edição numerada: vai para a aba Individuais como simulado extra (pedido de
+// 03/12/2026), e não para a Central como "Simulado 4" (o número da edição do cadastro).
+const ehComboDeSimulados = (a: AtividadeDaVitrine) => a.detalhe?.modalidade === "PDF" && /^\s*combo\b/i.test(a.nome);
+
 // O concurso do combo da Black: o do cadastro (todos com concurso desde 25/11/2026), quando o código dele é um dos
 // concursos da tela do Combo (lib/black/catalogo.ts). Senão, o fim do nome ("COMBO DA BLACK SIMULADOS SD PMBA" →
 // "SD PMBA"), para o combo não sumir se o código do cadastro for um que o catálogo ainda não conhece.
@@ -770,7 +775,9 @@ export async function listarCarreiras(): Promise<Carreira[] | null> {
     // O simulado em PDF sem o presencial de origem que faz parte de um combo nunca foi aplicado: ele se vende só pelo
     // combo e não entra na Central como edição já aplicada (decisão de 17/11/2026). O PDF de uma edição aplicada
     // (com origemId) continua na Central mesmo que também esteja num combo.
-    const atividades = todas.filter((a) => !ehDaBlack(a) && !(a.detalhe?.modalidade === "PDF" && !a.detalhe?.origemId && emCombos.has(a.id)));
+    const atividades = todas.filter(
+      (a) => !ehDaBlack(a) && !ehComboDeSimulados(a) && !(a.detalhe?.modalidade === "PDF" && !a.detalhe?.origemId && emCombos.has(a.id)),
+    );
     const nomeDe = nomeDaCarreiraPeloCodigo([...atividades.map((a) => a.detalhe?.concurso), ...impressas.map((i) => i.material?.concurso)]);
     const porCarreira = new Map<string, Carreira>();
     const carreiraDe = (nome: string) => {
@@ -1031,7 +1038,32 @@ function paraProdutoDaLoja(i: ItemDaVitrine): ProdutoDaLoja {
 // só na Central de Simulados, aba Individuais, na carreira do concurso do cadastro, e ficam fora da página de Materiais.
 const ehSimuladoExtra = (i: ItemDaVitrine) => slugDoNome(i.material?.categoria?.nome ?? "").startsWith("simulado-extra");
 
-export type SimuladoExtra = { carreira: { id: string; nome: string }; produto: Produto };
+// `simulado`: o id do simulado na API, quando o extra é um combo de simulados (ehComboDeSimulados): ele vai ao carrinho
+// como simulado em PDF (atividade SIMULADO), e não como material.
+export type SimuladoExtra = { carreira: { id: string; nome: string }; produto: Produto; simulado?: string };
+
+// O combo de simulados no formato do simulado extra: só o PDF, com o preço do cadastro.
+function paraExtraDoCombo(a: AtividadeDaVitrine): Produto | null {
+  if (!a.preco) return null;
+  const preco = precoEmTexto(emReais(a.preco));
+  const slug = a.slug ?? a.id;
+  // Quantos simulados ele traz, pelos títulos dos PDFs ("… - Simulado 03 - Gabarito Comentado").
+  const numeros = new Set((a.detalhe?.pdfs ?? []).map((p) => numeroNoNome(p.titulo)).filter((n) => n !== null));
+  return {
+    slug,
+    idNaApi: a.id,
+    ...(a.vendaAte && { vendaAte: a.vendaAte }),
+    tag: "Combo de simulados · PDF",
+    nome: a.nome,
+    // A descrição do cadastro ficou com o texto da Black ou em branco: no lugar dela, o que vem no combo.
+    desc: numeros.size > 0 ? `${numeros.size} simulados em PDF, cada um com a prova e o gabarito comentado.` : "",
+    preco,
+    formatos: ["digital"],
+    ofertas: { digital: { slug, idNaApi: a.id, preco, esgotado: false, indisponivel: false } },
+    imagem: a.imagemUrl ?? undefined,
+    esgotado: false,
+  };
+}
 
 export async function listarSimuladosExtras(): Promise<SimuladoExtra[] | null> {
   try {
@@ -1042,7 +1074,17 @@ export async function listarSimuladosExtras(): Promise<SimuladoExtra[] | null> {
       const nome = i.material?.concurso?.nome || "Outros simulados";
       porConcurso.set(nome, [...(porConcurso.get(nome) ?? []), i]);
     }
-    return [...porConcurso].flatMap(([nome, itens]) => agruparMateriais(itens).map((produto) => ({ carreira: { id: slugDoNome(nome), nome }, produto })));
+    const materiais = [...porConcurso].flatMap(([nome, itens]) => agruparMateriais(itens).map((produto) => ({ carreira: { id: slugDoNome(nome), nome }, produto })));
+    // Os combos de simulados, na carreira do concurso do cadastro. Sem a lista (API fora), só os materiais.
+    const atividades = await listar("SIMULADO", true).catch(() => [] as AtividadeDaVitrine[]);
+    const nomeDe = nomeDaCarreiraPeloCodigo(atividades.map((a) => a.detalhe?.concurso));
+    const combos = atividades.flatMap((a) => {
+      const produto = !ehDaBlack(a) && ehComboDeSimulados(a) ? paraExtraDoCombo(a) : null;
+      if (!produto) return [];
+      const nome = nomeDe(a.detalhe?.concurso) || "Outros simulados";
+      return [{ carreira: { id: slugDoNome(nome), nome }, produto, simulado: a.id }];
+    });
+    return [...materiais, ...combos];
   } catch {
     return null;
   }
