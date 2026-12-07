@@ -1,4 +1,5 @@
 import Image from "next/image";
+import PrecoDoCartao from "@/components/PrecoDoCartao";
 import Link from "next/link";
 import type { Turma } from "@/lib/data";
 import { BLACK_FRIDAY } from "@/lib/black-friday";
@@ -113,12 +114,13 @@ function BarraDaTurma({ turma }: { turma: Turma }) {
       )}
       <div className="ml-auto flex flex-wrap items-center gap-x-7 gap-y-3">
         <span className="flex flex-col sm:items-end">
-          {turma.precoCheio && (
-            <span className="text-[13px] text-white/70">
-              De <s>{turma.precoCheio}</s> por
-            </span>
-          )}
-          <b className="font-display text-[clamp(1.5rem,2.2vw,1.9rem)] font-extrabold">{turma.preco}</b>
+          <PrecoDoCartao
+            alvo={{ tipo: "TURMA", id: turma.idNaApi }}
+            preco={turma.preco}
+            precoCheio={turma.precoCheio}
+            classeDoDe="text-[13px] text-white/70"
+            classeDoPreco="font-display text-[clamp(1.5rem,2.2vw,1.9rem)] font-extrabold"
+          />
         </span>
         <Link href={`/turmas/${turma.slug}`} className={`btn-q h-[54px] rounded-full px-6 text-[15.5px] text-white hover:text-white ${CORES.botao}`}>
           Garantir minha vaga <Seta />

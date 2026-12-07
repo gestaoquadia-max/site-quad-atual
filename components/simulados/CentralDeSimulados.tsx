@@ -21,6 +21,8 @@ import CartaoCombo from "../combos/CartaoCombo";
 import SugestoesDoProduto from "../sugestoes/SugestoesDoProduto";
 import { alvoEmTexto } from "@/lib/sugestoes";
 import Onda from "@/components/home/Onda";
+import SeloDoEspecial from "../SeloDoEspecial";
+import { especialDo, precoDoEspecial, useMeusEspeciais, type AlvoProcurado, type EspecialDoAlvo, type LoteEspecial } from "@/lib/especiais";
 import {
   dataCurta,
   destaqueDa,
@@ -38,6 +40,27 @@ import {
 } from "@/lib/simulados";
 
 export type Modo = "presenciais" | "individuais" | "combos";
+
+// O lote especial de uma edição numa modalidade (lib/especiais.ts): a inscrição presencial e o PDF são simulados na
+// API; o impresso é um item. O gratuito não tem especial.
+function especialDaEdicao(lista: LoteEspecial[] | null, e: Edicao, modalidade: "presencial" | FormatoDeEstudo | null): EspecialDoAlvo | null {
+  let alvo: AlvoProcurado | null = null;
+  if (modalidade === "presencial" && e.presencial?.preco) alvo = { tipo: "SIMULADO", id: e.presencial.sku };
+  else if (modalidade === "pdf" && e.pdf?.preco) alvo = { tipo: "SIMULADO", id: e.pdf.sku };
+  else if (modalidade === "impresso" && e.impresso?.preco) alvo = { tipo: "ITEM", id: e.impresso.sku, plataforma: "IMPRESSO" };
+  return especialDo(lista, alvo);
+}
+
+// O preço da edição: o especial, quando o aluno tem, senão o da vitrine.
+function precoDaEdicao(preco: number | null, especial: EspecialDoAlvo | null) {
+  return especial ? precoDoEspecial(especial.precoEmCentavos) : precoOuACadastrar(preco);
+}
+
+// O preço normal riscado ao lado do especial (só quando o especial é menor).
+function Riscado({ especial }: { especial: EspecialDoAlvo | null }) {
+  if (!especial || especial.precoNormalEmCentavos <= especial.precoEmCentavos) return null;
+  return <s className="mr-1.5 text-[0.7em] font-semibold opacity-70">{precoDoEspecial(especial.precoNormalEmCentavos)}</s>;
+}
 
 const ABAS: { modo: Modo; numero: string; titulo: string; legenda: string }[] = [
   { modo: "presenciais", numero: "01", titulo: "Presenciais", legenda: "Inscrição na aplicação" },
@@ -247,6 +270,8 @@ export default function CentralDeSimulados({
   const router = useRouter();
   const caminho = usePathname();
   const sessaoAtiva = useSessaoAtiva();
+  // Os especiais do aluno logado, uma leitura para a Central inteira.
+  const especiais = useMeusEspeciais();
   const [modo, setModo] = useState<Modo>(modoInicial);
   const [idDaCarreira, setIdDaCarreira] = useState(carreiraInicial ?? carreiras[0]?.id ?? "");
   const [selecionada, setSelecionada] = useState<number | null>(null);
@@ -391,7 +416,8 @@ export default function CentralDeSimulados({
         tipo: "simulado",
         nome: `${tituloDoSimulado(e.numero, carreira.curto)} — Inscrição presencial`,
         tag: e.data ? `${dataCurta(e.data)} · ${e.horario}` : undefined,
-        preco: precoOuACadastrar(e.presencial?.preco ?? null),
+        preco: precoDaEdicao(e.presencial?.preco ?? null, especialDaEdicao(especiais, e, "presencial")),
+        ...(especialDaEdicao(especiais, e, "presencial") && { precoDaVitrine: precoOuACadastrar(e.presencial?.preco ?? null) }),
         simulado: { carreira: carreira.id, edicao: e.numero, modalidade: "presencial", sku: e.presencial!.sku },
       },
       validarCompra(carreiras, carreira.id, e.numero, "presencial"),
@@ -568,7 +594,10 @@ export default function CentralDeSimulados({
                           acao={
                             e.st.inscricao === "encerradas" ? undefined : (
                             <span className="flex items-center gap-3">
-                              <span className={`font-display text-[15px] font-bold ${atual?.numero === e.numero ? "text-white" : ""}`}>{precoOuACadastrar(e.presencial?.preco ?? null)}</span>
+                              <span className={`font-display text-[15px] font-bold ${atual?.numero === e.numero ? "text-white" : ""}`}>
+                                <Riscado especial={especialDaEdicao(especiais, e, "presencial")} />
+                                {precoDaEdicao(e.presencial?.preco ?? null, especialDaEdicao(especiais, e, "presencial"))}
+                              </span>
                               <button
                                 type="button"
                                 disabled={!e.st.vendePresencial}
@@ -684,6 +713,7 @@ export default function CentralDeSimulados({
                 <PainelDaEdicao
                   carreira={carreira}
                   e={atual}
+                  especiais={especiais}
                   formato={formato}
                   onFormato={setFormato}
                   onInscrever={() => inscreverPresencial(atual)}
@@ -694,7 +724,8 @@ export default function CentralDeSimulados({
                         tipo: "simulado",
                         nome: `${tituloDoSimulado(atual.numero, carreira.curto)} — ${ROTULO_DO_FORMATO[f].curto}`,
                         tag: f === "impresso" ? "Retirada no Quad" : undefined,
-                        preco: precoOuACadastrar(atual[f]?.preco ?? null),
+                        preco: precoDaEdicao(atual[f]?.preco ?? null, especialDaEdicao(especiais, atual, f)),
+                        ...(especialDaEdicao(especiais, atual, f) && { precoDaVitrine: precoOuACadastrar(atual[f]?.preco ?? null) }),
                         simulado: { carreira: carreira.id, edicao: atual.numero, modalidade: f, sku: atual[f]!.sku },
                       },
                       validarCompra(carreiras, carreira.id, atual.numero, f),
@@ -726,9 +757,10 @@ function Campo({ rotulo, valor }: { rotulo: string; valor: string }) {
   );
 }
 
-function PainelDaEdicao({ carreira, e, formato, onFormato, onInscrever, onComprarFormato }: {
+function PainelDaEdicao({ carreira, e, especiais, formato, onFormato, onInscrever, onComprarFormato }: {
   carreira: Carreira;
   e: EdicaoComSituacao;
+  especiais: LoteEspecial[] | null;
   formato: FormatoDeEstudo | null;
   onFormato: (f: FormatoDeEstudo) => void;
   onInscrever: () => void;
@@ -740,6 +772,8 @@ function PainelDaEdicao({ carreira, e, formato, onFormato, onInscrever, onCompra
   const oferta = escolhido ? e[escolhido] : undefined;
   const podeComprar = !!oferta && oferta.disponivel && oferta.preco != null;
   const destaque = destaqueDa(carreira.id, e.numero);
+  const especialPresencial = especialDaEdicao(especiais, e, "presencial");
+  const especialDoFormato = especialDaEdicao(especiais, e, escolhido);
 
   return (
     <div className="rounded-[20px] bg-marinho-950 p-[clamp(22px,2.4vw,28px)] text-white shadow-[0_30px_60px_-30px_rgba(7,20,38,0.8)]">
@@ -783,8 +817,12 @@ function PainelDaEdicao({ carreira, e, formato, onFormato, onInscrever, onCompra
             <>
               <div className="mt-5 flex items-center justify-between gap-4 border-t border-white/[0.08] pt-5">
                 <span className="text-sm text-prata">Inscrição presencial</span>
-                <span className="text-right font-display text-[22px] font-extrabold leading-tight">{precoOuACadastrar(e.presencial?.preco ?? null)}</span>
+                <span className="text-right font-display text-[22px] font-extrabold leading-tight">
+                  <Riscado especial={especialPresencial} />
+                  {precoDaEdicao(e.presencial?.preco ?? null, especialPresencial)}
+                </span>
               </div>
+              {especialPresencial && <SeloDoEspecial especial={especialPresencial} className="mt-2.5 justify-end" />}
               <button
                 type="button"
                 disabled={!e.st.vendePresencial}
@@ -831,7 +869,7 @@ function PainelDaEdicao({ carreira, e, formato, onFormato, onInscrever, onCompra
                       <span className="font-display text-[15px] font-bold">{ROTULO_DO_FORMATO[f].nome}</span>
                       <span className="text-xs text-prata">{o.disponivel ? ROTULO_DO_FORMATO[f].dica : "Indisponível no momento"}</span>
                     </span>
-                    <span className="whitespace-nowrap font-display text-[13px] font-bold">{precoOuACadastrar(o.preco)}</span>
+                    <span className="whitespace-nowrap font-display text-[13px] font-bold">{precoDaEdicao(o.preco, especialDaEdicao(especiais, e, f))}</span>
                   </button>
                 );
               })}
@@ -839,8 +877,12 @@ function PainelDaEdicao({ carreira, e, formato, onFormato, onInscrever, onCompra
           )}
           <div className="mt-5 flex items-center justify-between gap-4 border-t border-white/[0.08] pt-5">
             <span className="text-sm text-prata">Total</span>
-            <span className="text-right font-display text-[22px] font-extrabold leading-tight">{precoOuACadastrar(oferta?.preco ?? null)}</span>
+            <span className="text-right font-display text-[22px] font-extrabold leading-tight">
+              <Riscado especial={especialDoFormato} />
+              {precoDaEdicao(oferta?.preco ?? null, especialDoFormato)}
+            </span>
           </div>
+          {especialDoFormato && <SeloDoEspecial especial={especialDoFormato} className="mt-2.5 justify-end" />}
           <button
             type="button"
             disabled={!podeComprar}

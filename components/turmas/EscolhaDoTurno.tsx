@@ -9,6 +9,7 @@ import { useCart } from "@/lib/cart";
 import BotoesDeCompra from "../BotoesDeCompra";
 import MatriculaGratuita from "./MatriculaGratuita";
 import SugestoesDoProduto from "../sugestoes/SugestoesDoProduto";
+import { precoDoEspecial, textoDosRestantes, textoDoValeAte, useEspecial } from "@/lib/especiais";
 
 const MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
 
@@ -35,8 +36,15 @@ const BOTAO_DO_TURNO =
 export default function EscolhaDoTurno({ turma, turnos }: { turma: TurmaComTurnos; turnos: OpcaoDeTurno[] }) {
   const oferta = turma.ofertas[0];
   const { addItem } = useCart();
-  const preco = precoDaOferta(oferta);
-  const precoCheio = precoCheioDaOferta(oferta);
+  // O lote especial do aluno logado com direito (lib/especiais.ts): o preço dele, com o normal riscado.
+  const especial = useEspecial(oferta.gratuita ? null : { tipo: "TURMA", id: oferta.id });
+  const precoDaVitrine = precoDaOferta(oferta);
+  const preco = especial ? precoDoEspecial(especial.precoEmCentavos) : precoDaVitrine;
+  const precoCheio = especial
+    ? especial.precoNormalEmCentavos > especial.precoEmCentavos
+      ? precoDoEspecial(especial.precoNormalEmCentavos)
+      : null
+    : precoCheioDaOferta(oferta);
   // O lote em vigor, só enquanto é promocional (antes do último): o último já é o preço cheio.
   const vigente = oferta.lotes?.findIndex((l) => l.situacao === "VIGENTE") ?? -1;
   const loteAtual = oferta.lotes && vigente >= 0 && vigente < oferta.lotes.length - 1 ? oferta.lotes[vigente] : null;
@@ -112,7 +120,13 @@ export default function EscolhaDoTurno({ turma, turnos }: { turma: TurmaComTurno
             <div className="h-full rounded-full bg-[linear-gradient(90deg,#2F86FF,#6FAEFF)]" style={{ width: `${pct}%` }} />
           </div>
           {/* Só o lote em vigor, enquanto ele é promocional (antes do último): quantas vagas ainda saem neste preço. */}
-          {loteAtual && !semVagas && (
+          {/* Com o lote especial, a linha é a dele: só para este aluno, com o limite quando houver. */}
+          {especial && !semVagas ? (
+            <p className="mt-2.5 inline-flex items-center gap-2 text-[13px] font-semibold text-[#FFD27A]">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#FFD27A]" />
+              {[`${especial.rotulo} · só para você`, textoDosRestantes(especial.restantes)].filter(Boolean).join(" · ")}
+            </p>
+          ) : loteAtual && !semVagas && (
             <p className="mt-2.5 inline-flex items-center gap-2 text-[13px] font-semibold text-[#FFD27A]">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#FFD27A]" />
               {loteAtual.rotulo} · {precoSemCentavosZerados(loteAtual.precoEmCentavos / 100)}:{" "}
@@ -141,10 +155,13 @@ export default function EscolhaDoTurno({ turma, turnos }: { turma: TurmaComTurno
         ) : (
           <span className="font-display text-[clamp(32px,4vw,40px)] font-extrabold">Valor a confirmar</span>
         )}
-        {lote && (
-          <span className="ml-1 inline-flex items-center rounded-full bg-[#FFF0D9] px-[11px] py-[5px] text-[12.5px] font-semibold text-[#8A4B00]">{lote}</span>
+        {especial ? (
+          <span className="ml-1 inline-flex items-center rounded-full bg-[#E3F3EA] px-[11px] py-[5px] text-[12.5px] font-semibold text-[#13774A]">{especial.rotulo}</span>
+        ) : (
+          lote && <span className="ml-1 inline-flex items-center rounded-full bg-[#FFF0D9] px-[11px] py-[5px] text-[12.5px] font-semibold text-[#8A4B00]">{lote}</span>
         )}
       </div>
+      {especial && textoDoValeAte(especial.valeAte) && <p className="mt-2 text-[13px] font-semibold text-[#FFD27A]">{textoDoValeAte(especial.valeAte)}</p>}
       <p className="mt-2 text-[13px] text-prata">
         {oferta.gratuita ? "Turma gratuita · Matrícula direta pela sua conta" : "Valor fechado pela duração · Material didático incluso · Sem taxa de matrícula"}
       </p>
@@ -161,6 +178,7 @@ export default function EscolhaDoTurno({ turma, turnos }: { turma: TurmaComTurno
                 nome: turma.nome,
                 tag: [nomeDoTurno, turma.cargo, turma.concurso].filter(Boolean).join(" · "),
                 preco,
+                ...(especial && precoDaVitrine && { precoDaVitrine }),
                 alvo: { atividade: { tipo: "TURMA", id: oferta.id } },
                 // A imagem cadastrada na turma (a insígnia), vinda da API.
                 imagem: oferta.imagemUrl ?? undefined,

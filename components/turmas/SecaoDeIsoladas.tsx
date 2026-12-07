@@ -1,4 +1,5 @@
 import Image from "next/image";
+import PrecoDoCartao from "@/components/PrecoDoCartao";
 import Link from "next/link";
 import type { Turma } from "@/lib/data";
 
@@ -36,13 +37,8 @@ function CartaoDaIsolada({ turma }: { turma: Turma }) {
           </span>
         )}
         <p className="text-sm text-ardosia">
-          {turma.precoCheio ? (
-            <>
-              De <s>{turma.precoCheio}</s> por <b className="font-display text-[19px] font-bold text-azul">{turma.preco}</b>
-            </>
-          ) : (
-            <b className="font-display text-[19px] font-bold text-azul">{turma.preco}</b>
-          )}
+          {/* Com o lote especial do aluno, o preço dele (lib/especiais.ts, no navegador). */}
+          <PrecoDoCartao alvo={{ tipo: "TURMA", id: turma.idNaApi }} preco={turma.preco} precoCheio={turma.precoCheio} classeDoPreco="font-display text-[19px] font-bold text-azul" sobreClaro />
         </p>
         <span className="mt-auto block w-full pt-2">
           <span className="btn-q btn-q-azul h-12 w-full px-4 text-[15.5px] group-hover:bg-azul-vivo">

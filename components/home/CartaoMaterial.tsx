@@ -7,6 +7,8 @@ import { useCart } from "@/lib/cart";
 import { idDoItem } from "@/lib/itens";
 import { Brilho } from "../Brilho";
 import CapaDoLivro, { CORES_DA_CAPA } from "../CapaDoLivro";
+import { usePrecoDoCartao } from "@/lib/especiais";
+import SeloDoEspecial from "../SeloDoEspecial";
 import { FORMATOS_DO_MATERIAL, aVenda, alvoDaOferta, formatoInicial, ofertaDo, rotuloDeIndisponivel } from "@/lib/materiais";
 
 type Formato = "digital" | "impresso";
@@ -68,6 +70,11 @@ export default function CartaoMaterial({ produto, indice }: { produto: Produto; 
   const impresso = formato === "impresso";
   // Preço, id e estoque do formato escolhido (na API, cada formato é um item).
   const oferta = ofertaDo(produto, formato);
+  // O lote especial do formato escolhido, para o aluno logado com direito (lib/especiais.ts).
+  const precoNaTela = usePrecoDoCartao(
+    oferta ? { tipo: "ITEM", id: oferta.idNaApi, plataforma: impresso ? "IMPRESSO" : "DIGITAL" } : null,
+    oferta?.preco ?? produto.preco,
+  );
 
   function adicionar() {
     if (!oferta) return;
@@ -76,7 +83,8 @@ export default function CartaoMaterial({ produto, indice }: { produto: Produto; 
       tipo: "produto",
       nome: produto.nome,
       tag: impresso ? "Impresso · Retirar no Quad" : "PDF · Download na área do aluno",
-      preco: oferta.preco,
+      preco: precoNaTela.preco ?? oferta.preco,
+      ...(precoNaTela.especial && { precoDaVitrine: oferta.preco }),
       formato,
       alvo: oferta.idNaApi ? alvoDaOferta(oferta, formato) : undefined,
       maximo: formato === "impresso" ? oferta.estoque : undefined,
@@ -130,7 +138,11 @@ export default function CartaoMaterial({ produto, indice }: { produto: Produto; 
         {/* Empurra preço e botões para o pé do cartão, alinhados entre cartões de alturas diferentes. */}
         <div className="flex-1" />
         <div className="mt-[18px] flex flex-col gap-3.5 border-t border-white/[0.08] pt-4">
-          <PrecoEmDestaque preco={oferta?.preco ?? produto.preco} />
+          <div className="flex flex-col gap-1.5">
+            {precoNaTela.precoCheio && <s className="text-[13px] text-prata">{precoNaTela.precoCheio}</s>}
+            <PrecoEmDestaque preco={precoNaTela.preco ?? produto.preco} />
+            {precoNaTela.especial && <SeloDoEspecial especial={precoNaTela.especial} compacto />}
+          </div>
           {/* Cartão estreito (carrossel no celular): os botões passam para linhas próprias em vez de cortar. */}
           <div className="flex flex-wrap gap-2">
             <button

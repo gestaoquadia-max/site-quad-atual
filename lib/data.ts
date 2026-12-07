@@ -1,5 +1,7 @@
 export type Turma = {
   slug: string;
+  // O id da turma na API: o lote especial do aluno é procurado por ele (lib/especiais.ts).
+  idNaApi?: string;
   // Até quando se vende (ISO-8601 UTC, da API; recado de 19/11/2026). Sem ele, sem prazo marcado.
   vendaAte?: string;
   tag: string;

@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCart, type CartItem } from "@/lib/cart";
 import type { Evento } from "@/lib/data";
 import { parsePreco } from "@/lib/format";
+import { precoDoEspecial, useEspecial } from "@/lib/especiais";
+import SeloDoEspecial from "../SeloDoEspecial";
 import { ErroDaApi } from "@/lib/http";
 import { alvoDoItem } from "@/lib/itens";
 import { inscreverSeDeGraca } from "@/lib/loja";
@@ -56,8 +58,14 @@ export default function CaixaDeInscricao({
   const todasEsgotadas = comVariacoes && disponiveis.length === 0;
   // Antes da escolha, o menor preço entre as que estão à venda.
   const menor = [...(disponiveis.length ? disponiveis : (variacoes ?? []))].sort((a, b) => (parsePreco(a.preco) ?? Infinity) - (parsePreco(b.preco) ?? Infinity))[0];
-  const precoNaTela = !comVariacoes ? preco : variacao ? variacao.preco : menor.preco;
-  const precoCheio = variacao?.precoCheio;
+  const precoDaVitrine = !comVariacoes ? preco : variacao ? variacao.preco : menor.preco;
+  // O lote especial do aluno logado com direito (lib/especiais.ts). Com variações, só depois da escolha, no preço dela.
+  const idDoEvento = alvoDoItem({ ...item, quantidade: 1 })?.atividade?.id ?? null;
+  const especial = useEspecial(gratuito || (comVariacoes && !variacao) ? null : { tipo: "EVENTO", id: idDoEvento }, variacao?.id);
+  const precoNaTela = especial ? precoDoEspecial(especial.precoEmCentavos) : precoDaVitrine;
+  // Riscado: com o especial, o que o aluno pagaria sem ele (o da variação, quando há); sem, o preço cheio do lote.
+  const normal = especial ? (variacao ? parsePreco(variacao.preco) : especial.precoNormalEmCentavos / 100) : null;
+  const precoCheio = especial ? (normal !== null && normal * 100 > especial.precoEmCentavos ? (variacao ? variacao.preco : precoDoEspecial(especial.precoNormalEmCentavos)) : undefined) : variacao?.precoCheio;
   // As sugestões de venda embaixo da inscrição: esgotado = todas as opções ou todas as vagas.
   const esgotado = esgotadoNaPagina || todasEsgotadas || (!!vagas && vagas.ocupadas >= vagas.total);
   const alvoDoEvento = alvoDoItem({ ...item, quantidade: 1 });
@@ -70,14 +78,15 @@ export default function CaixaDeInscricao({
       addItem({
         ...item,
         nome: `${item.nome} (${variacao.nome})`,
-        preco: variacao.preco,
+        preco: precoNaTela,
+        ...(especial && { precoDaVitrine: precoDaVitrine }),
         alvo: item.alvo?.atividade ? { atividade: item.alvo.atividade, variacaoId: variacao.id } : item.alvo,
       });
       router.push("/checkout");
       return;
     }
     if (!gratuito) {
-      addItem(item);
+      addItem({ ...item, preco: precoNaTela, ...(especial && { precoDaVitrine }) });
       router.push("/checkout");
       return;
     }
@@ -141,6 +150,7 @@ export default function CaixaDeInscricao({
         <span className="font-display text-[clamp(30px,3.2vw,38px)] font-extrabold tracking-[-0.03em]">{precoNaTela}</span>
         <span className="text-[13px] text-prata">{nota}</span>
       </div>
+      {especial && <SeloDoEspecial especial={especial} className="mt-2" />}
       {vagas && (
         <div className="mt-4">
           <div className="mb-2 flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-[13px] text-prata">

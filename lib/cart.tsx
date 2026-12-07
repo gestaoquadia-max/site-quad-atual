@@ -7,6 +7,8 @@ import { esvaziarCarrinhoDoServidor, type Alvo } from "./loja";
 import { atualizarVagas } from "./vagas";
 import { adicionarAoCarrinho, type ItemDoAnalytics } from "./analytics";
 import { buscarEstoque, estoqueDaEscolha } from "./estoque";
+import { alvoDoItem } from "./itens";
+import { especialDo, esquecerEspeciais, precoDoEspecial, type LoteEspecial } from "./especiais";
 
 const CATEGORIA_NO_ANALYTICS: Record<CartItem["tipo"], string> = {
   produto: "Material",
@@ -58,6 +60,9 @@ export type CartItem = {
   // passa dele, nem somando o que já estava no carrinho (pedido de 02/12/2026). Sem ele, sem limite no site: quem
   // confere de vez é a reserva do servidor, no checkout.
   maximo?: number | null;
+  // Com o lote especial do aluno (lib/especiais.ts), `preco` é o especial e este é o da vitrine: o preço a que a linha
+  // volta se o especial acabar. É só a lembrança do que a tela mostrou; o checkout pergunta o preço ao servidor.
+  precoDaVitrine?: string;
   quantidade: number;
 };
 
@@ -77,6 +82,8 @@ type CartContextValue = {
   tirarComprados: (ids: string[]) => void;
   // Confere na API o estoque de agora das camisas e dos impressos e ajusta o máximo e a quantidade de cada linha.
   atualizarEstoques: (itens: CartItem[]) => Promise<void>;
+  // Põe nas linhas o lote especial de agora: o especial onde o aluno tem; o preço da vitrine onde ele acabou.
+  aplicarEspeciais: (lista: LoteEspecial[]) => void;
   totalCount: number;
   totalValor: number;
   temItemSobConsulta: boolean;
@@ -167,8 +174,41 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const clear = useCallback(() => setItems([]), []);
-  const tirarComprados = useCallback((ids: string[]) => setItems((prev) => prev.filter((i) => !ids.includes(i.id))), []);
+  const aplicarEspeciais = useCallback((lista: LoteEspecial[]) => {
+    setItems((prev) => {
+      let mudou = false;
+      const novos = prev.map((i) => {
+        const alvo = alvoDoItem(i);
+        const procurado = alvo?.atividade
+          ? { tipo: alvo.atividade.tipo, id: alvo.atividade.id }
+          : alvo?.itemId
+            ? { tipo: "ITEM" as const, id: alvo.itemId, plataforma: alvo.plataforma ?? null }
+            : null;
+        const especial = especialDo(lista, procurado, alvo?.variacaoId);
+        if (especial) {
+          const preco = precoDoEspecial(especial.precoEmCentavos);
+          if (preco === i.preco) return i;
+          mudou = true;
+          return { ...i, preco, precoDaVitrine: i.precoDaVitrine ?? i.preco };
+        }
+        if (!i.precoDaVitrine) return i;
+        mudou = true;
+        const { precoDaVitrine, ...resto } = i;
+        return { ...resto, preco: precoDaVitrine };
+      });
+      return mudou ? novos : prev;
+    });
+  }, []);
+
+  // Depois de uma compra, os especiais são lidos de novo: o lote especial é um por aluno, e o comprado some da lista.
+  const clear = useCallback(() => {
+    setItems([]);
+    esquecerEspeciais();
+  }, []);
+  const tirarComprados = useCallback((ids: string[]) => {
+    setItems((prev) => prev.filter((i) => !ids.includes(i.id)));
+    esquecerEspeciais();
+  }, []);
   const fecharAviso = useCallback(() => setAviso(null), []);
 
   const totalCount = items.reduce((soma, i) => soma + i.quantidade, 0);
@@ -188,6 +228,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         clear,
         tirarComprados,
         atualizarEstoques,
+        aplicarEspeciais,
         totalCount,
         totalValor,
         temItemSobConsulta,

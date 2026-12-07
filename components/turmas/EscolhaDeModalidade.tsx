@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { usePrecoDoCartao } from "@/lib/especiais";
+import SeloDoEspecial from "../SeloDoEspecial";
 import Link from "next/link";
 import { Moon, Sun, SunHorizon, type Icon } from "@phosphor-icons/react";
 import { Children, useCallback, useEffect, useRef, useState } from "react";
@@ -282,7 +284,8 @@ function turnosEmOrdem(turmas: Turma[]) {
 // A turma da Black na lista, no período da Black (prévia da designer de 26/11/2026): laranja, com as vagas que restam,
 // o selo BLACK FRIDAY e "Garantir vaga na Black". Os dados são os mesmos do cartão comum, da API.
 function CartaoDaTurmaDaBlack({ turma, titulo, concurso }: { turma: Turma; titulo: string; concurso?: string | null }) {
-  const preco = turma.preco === "Consulte" ? undefined : turma.preco;
+  // Com o lote especial do aluno logado com direito, o preço dele, com o normal riscado (lib/especiais.ts).
+  const { preco, precoCheio, especial } = usePrecoDoCartao({ tipo: "TURMA", id: turma.idNaApi }, turma.preco === "Consulte" ? undefined : turma.preco, turma.precoCheio);
   const restam = vagasRestantes(turma);
   const total = turma.detalhe?.vagasTotal;
   const aberta = turma.status === "aberta";
@@ -328,13 +331,14 @@ function CartaoDaTurmaDaBlack({ turma, titulo, concurso }: { turma: Turma; titul
       </dl>
       <div className="flex flex-col items-stretch gap-3">
         <div className="flex items-baseline justify-end gap-1.5 whitespace-nowrap text-[15px] text-white/90">
-          {preco && turma.precoCheio && (
+          {preco && precoCheio && (
             <>
-              De <s>{turma.precoCheio}</s> por
+              De <s>{precoCheio}</s> por
             </>
           )}
           <b className="font-display text-[30px] font-extrabold tracking-[-0.03em] text-white">{preco ?? A_CONFIRMAR}</b>
         </div>
+        {especial && <SeloDoEspecial especial={especial} compacto className="justify-end" />}
         {aberta ? (
           <Link
             href={`/turmas/${turma.slug}`}
@@ -369,13 +373,14 @@ function LegendaDaBlack() {
 // `concurso`: só em "Todos os concursos", onde a mesma modalidade junta turmas de concursos diferentes.
 // `black`: período da Black; a turma marcada como Black no cadastro vai em destaque.
 function CartaoDaTurma({ turma, titulo, concurso, black = false }: { turma: Turma; titulo: string; concurso?: string | null; black?: boolean }) {
+  // Antes do desvio para o cartão da Black: o gancho roda sempre, na mesma ordem.
+  const { preco, precoCheio, especial } = usePrecoDoCartao({ tipo: "TURMA", id: turma.idNaApi }, turma.preco === "Consulte" ? undefined : turma.preco, turma.precoCheio);
   if (black && turma.black) return <CartaoDaTurmaDaBlack turma={turma} titulo={titulo} concurso={concurso} />;
   const situacao = SITUACAO[turma.status];
   const campos = [
     ["Início", turma.inicio],
     ["Horário", turma.horario],
   ] as const;
-  const preco = turma.preco === "Consulte" ? undefined : turma.preco;
   return (
     <article className="grid animate-[q-surgir_220ms_ease_both] grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] items-center gap-x-6 gap-y-4 rounded-2xl border border-linha bg-superficie p-[clamp(18px,2vw,24px)] shadow-[0_1px_2px_rgba(16,27,45,0.04),0_18px_36px_-28px_rgba(16,27,45,0.3)]">
       <div className="flex min-w-0 items-center gap-4">
@@ -410,11 +415,12 @@ function CartaoDaTurma({ turma, titulo, concurso, black = false }: { turma: Turm
       <div className="flex flex-col items-stretch gap-2.5">
         {/* Com preço promocional, "De R$ X por" fica colado ao preço, à direita (09/11/2026); sem ele, o rótulo "Valor"
             fica na ponta oposta. */}
-        <div className={`flex items-baseline gap-2 ${preco && turma.precoCheio ? "justify-end" : "justify-between"}`}>
-          {/* Preço promocional (lote atual mais barato que o último): o cheio vem riscado no lugar do rótulo. */}
-          {preco && turma.precoCheio ? (
+        <div className={`flex items-baseline gap-2 ${preco && precoCheio ? "justify-end" : "justify-between"}`}>
+          {/* Preço promocional (lote atual mais barato que o último, ou o especial do aluno): o cheio vem riscado no
+              lugar do rótulo. */}
+          {preco && precoCheio ? (
             <span className="text-[13px] text-ardosia">
-              De <s>{turma.precoCheio}</s> por
+              De <s>{precoCheio}</s> por
             </span>
           ) : (
             <span className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-ardosia">Valor</span>
@@ -423,6 +429,7 @@ function CartaoDaTurma({ turma, titulo, concurso, black = false }: { turma: Turm
             {preco ?? A_CONFIRMAR}
           </span>
         </div>
+        {especial && <SeloDoEspecial especial={especial} compacto sobreClaro className="justify-end" />}
         {turma.status === "aberta" ? (
           <Link
             href={`/turmas/${turma.slug}`}

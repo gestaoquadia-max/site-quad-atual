@@ -6,6 +6,8 @@ import type { ProdutoDaLoja } from "@/lib/conteudo";
 import { useCart } from "@/lib/cart";
 import BotoesDeCompra from "../BotoesDeCompra";
 import { precoSemCentavosZerados } from "@/lib/format";
+import { useEspecial } from "@/lib/especiais";
+import SeloDoEspecial from "../SeloDoEspecial";
 import { LinkParaADescricao } from "@/components/TextoDoProduto";
 import PrazoDeVenda from "../PrazoDeVenda";
 import SugestoesDoProduto from "../sugestoes/SugestoesDoProduto";
@@ -55,8 +57,12 @@ export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaL
   const esgotado =
     (estoqueDoProduto !== null && estoqueDoProduto <= 0) || (temVariacao && !combinacoes.some(temEstoque)) || (!!combinacao && !temEstoque(combinacao));
   // O preço da combinação (com o acréscimo), ou o do produto quando ela não tem.
-  const valor = combinacao?.preco ?? produto.preco;
+  const valorDaVitrine = combinacao?.preco ?? produto.preco;
+  // O lote especial do aluno logado com direito (lib/especiais.ts), no preço da combinação escolhida.
+  const especial = useEspecial(idNaApi ? { tipo: "ITEM", id: idNaApi } : null, combinacao?.id);
+  const valor = especial ? especial.precoEmCentavos / 100 : valorDaVitrine;
   const preco = valor === null ? null : precoSemCentavosZerados(valor);
+  const riscado = especial && valorDaVitrine !== null && valorDaVitrine * 100 > especial.precoEmCentavos ? precoSemCentavosZerados(valorDaVitrine) : null;
   const estoque =
     estoqueDoProduto === null
       ? { texto: "Disponibilidade a confirmar", classe: "bg-nevoa-clara text-ardosia-escura" }
@@ -85,6 +91,7 @@ export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaL
         nome: produto.nome,
         tag: [textoDaVariacao, "Retirar no Quad"].filter(Boolean).join(" · "),
         preco,
+        ...(especial && valorDaVitrine !== null && { precoDaVitrine: precoSemCentavosZerados(valorDaVitrine) }),
         alvo: { itemId: produto.idNaApi, variacaoId: combinacao?.id },
         maximo: estoqueDaEscolha,
       },
@@ -96,9 +103,11 @@ export default function CompraDoProdutoDaLoja({ produto }: { produto: ProdutoDaL
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-3.5">
+        {riscado && <s className="text-[17px] font-semibold text-ardosia">{riscado}</s>}
         <span className="font-display text-[34px] font-extrabold tracking-[-0.03em]">{preco ?? "A confirmar"}</span>
         <span className={`inline-flex h-[26px] items-center whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-semibold ${estoque.classe}`}>{estoque.texto}</span>
       </div>
+      {especial && !esgotado && <SeloDoEspecial especial={especial} sobreClaro />}
       {/* No painel de compra, só o link: o texto inteiro fica embaixo, em "Sobre o produto" (app/loja/[id]/page.tsx). */}
       {produto.descricao && <div><LinkParaADescricao className="text-[15px] text-azul-forte hover:text-azul" /></div>}
       {!esgotado && <PrazoDeVenda vendaAte={produto.vendaAte} rotulo="Vendas" className="text-[15px] text-[#3E4A5E]" />}

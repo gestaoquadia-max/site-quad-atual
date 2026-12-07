@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import PrecoDoCartao from "@/components/PrecoDoCartao";
 import Link from "next/link";
 import type { Turma } from "@/lib/data";
 import { insigniaDaModalidade } from "@/lib/turmas";
@@ -110,12 +111,10 @@ export default function UltimasVagasDasTurmas({ turmas, antesDaAbertura = false 
                   )}
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <span className="text-[15px] text-[#A39790]">
-                      {preco && ref.precoCheio ? (
-                        <>
-                          de {ref.precoCheio} por <b className="font-semibold text-[#D6CCC5]">{preco}</b>
-                        </>
+                      {preco ? (
+                        <PrecoDoCartao alvo={{ tipo: "TURMA", id: ref.idNaApi }} preco={preco} precoCheio={ref.precoCheio} de="de" classeDoPreco="font-semibold text-[#D6CCC5]" />
                       ) : (
-                        (preco ?? "Valor a confirmar")
+                        "Valor a confirmar"
                       )}
                     </span>
                     <Link

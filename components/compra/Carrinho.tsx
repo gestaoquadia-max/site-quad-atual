@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useMeusEspeciais } from "@/lib/especiais";
 import Link from "next/link";
 import InsigniaDaTurma from "../turmas/InsigniaDaTurma";
 import { useEffect, useRef, useState } from "react";
@@ -106,7 +107,13 @@ export default function Carrinho({
   imagens?: Record<string, string>;
   capaDosSimulados?: string;
 }) {
-  const { items, removeItem, totalCount, totalValor, temItemSobConsulta, carregado, atualizarEstoques } = useCart();
+  const { items, removeItem, totalCount, totalValor, temItemSobConsulta, carregado, atualizarEstoques, aplicarEspeciais } = useCart();
+  // O lote especial de agora (lib/especiais.ts): a linha com especial mostra o preço dele; a que perdeu volta ao da
+  // vitrine. O total acompanha. O checkout continua com o preço do servidor.
+  const especiais = useMeusEspeciais();
+  useEffect(() => {
+    if (carregado && especiais) aplicarEspeciais(especiais);
+  }, [carregado, especiais, aplicarEspeciais]);
   // Ao abrir o carrinho, o estoque de agora das camisas e dos impressos (lib/cart.tsx): o limite vale também para o
   // carrinho montado antes dele e para o estoque que mudou desde que o item entrou.
   const estoqueConferido = useRef(false);

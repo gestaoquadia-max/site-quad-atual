@@ -361,6 +361,7 @@ function paraTurma(a: AtividadeDaVitrine): Turma {
 
   return {
     slug: slugDa(a),
+    idNaApi: a.id,
     ...(a.vendaAte && { vendaAte: a.vendaAte }),
     // Nível (RONDESP, PATAMO, BOPE) só na PMBA; fora dela a turma não tem nível.
     modalidade: nivel,

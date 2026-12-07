@@ -5,6 +5,8 @@ import type { Produto } from "@/lib/data";
 import { useCart } from "@/lib/cart";
 import { idDoItem } from "@/lib/itens";
 import { alvoEmTexto } from "@/lib/sugestoes";
+import { precoDoEspecial, useEspecial } from "@/lib/especiais";
+import SeloDoEspecial from "../SeloDoEspecial";
 import BotoesDeCompra from "../BotoesDeCompra";
 import SugestoesDoProduto from "../sugestoes/SugestoesDoProduto";
 import { FORMATOS_DO_MATERIAL, aVenda, alvoDaOferta, formatoInicial, ofertaDo, rotuloDeIndisponivel, type FormatoDoMaterial } from "@/lib/materiais";
@@ -20,7 +22,10 @@ export default function CompraDoMaterial({ produto }: { produto: Produto }) {
   const { addItem } = useCart();
   const [formato, setFormato] = useState<FormatoDoMaterial>(formatoInicial(produto));
   const oferta = ofertaDo(produto, formato);
-  const preco = oferta?.preco ?? produto.preco;
+  // O lote especial do formato escolhido (o digital e o impresso são alvos diferentes na API; lib/especiais.ts).
+  const especial = useEspecial(oferta ? { tipo: "ITEM", id: oferta.idNaApi, plataforma: formato === "digital" ? "DIGITAL" : "IMPRESSO" } : null);
+  const preco = especial ? precoDoEspecial(especial.precoEmCentavos) : (oferta?.preco ?? produto.preco);
+  const riscado = especial && especial.precoNormalEmCentavos > especial.precoEmCentavos ? precoDoEspecial(especial.precoNormalEmCentavos) : null;
   const temMoeda = preco.startsWith("R$");
 
   return (
@@ -65,12 +70,18 @@ export default function CompraDoMaterial({ produto }: { produto: Produto }) {
           <p className="mt-2.5 text-[12.5px] text-prata">Depois do pagamento, o PDF fica em Minhas compras, na área do aluno. Cada conta compra uma vez.</p>
         )}
       </div>
-      <div className="mt-7 flex items-baseline gap-2">
+      {riscado && (
+        <p className="mt-7 text-[15px] text-prata">
+          De <s className="font-semibold">{riscado}</s> por
+        </p>
+      )}
+      <div className={`${riscado ? "mt-1" : "mt-7"} flex items-baseline gap-2`}>
         {temMoeda && <span className="font-display text-lg font-bold text-prata">R$</span>}
         <span className="font-display text-[clamp(44px,5vw,56px)] font-extrabold leading-none tracking-[-0.035em] [font-variant-numeric:tabular-nums]">
           {temMoeda ? preco.slice(3) : preco}
         </span>
       </div>
+      {especial && <SeloDoEspecial especial={especial} className="mt-3" />}
       <BotoesDeCompra
         className="mt-6 max-w-[420px]"
         desabilitado={!aVenda(oferta)}
@@ -82,7 +93,8 @@ export default function CompraDoMaterial({ produto }: { produto: Produto }) {
             tipo: "produto",
             nome: produto.nome,
             tag: formato === "impresso" ? "Impresso · Retirar no Quad" : "PDF · Download na área do aluno",
-            preco: oferta.preco,
+            preco,
+            ...(especial && { precoDaVitrine: oferta.preco }),
             formato,
             alvo: oferta.idNaApi ? alvoDaOferta(oferta, formato) : undefined,
             maximo: formato === "impresso" ? oferta.estoque : undefined,
