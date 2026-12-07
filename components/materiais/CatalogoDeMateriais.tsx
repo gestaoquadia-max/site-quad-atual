@@ -9,13 +9,13 @@ import CartaoMaterial from "../home/CartaoMaterial";
 import CapaDoLivro, { CORES_DA_CAPA } from "../CapaDoLivro";
 import Onda from "@/components/home/Onda";
 
-type Tipo = "todos" | "avulso" | "kit";
+type Tipo = "todos" | "avulso";
 
 const TIPOS: { valor: Tipo; rotulo: string }[] = [
   { valor: "todos", rotulo: "Todos" },
   { valor: "avulso", rotulo: "Por disciplina" },
-  { valor: "kit", rotulo: "Kits" },
 ];
+// Sem o filtro "Kits" (pedido de 03/12/2026): os pacotes ficam só em "Combos com materiais", logo abaixo.
 
 // Busca sem acento e sem diferenciar maiúsculas: "portugues" acha "Português".
 function normalizar(texto: string) {
@@ -33,10 +33,10 @@ export default function CatalogoDeMateriais({ produtos: lista }: { produtos: Pro
   const kit = produtos.find(ehKit);
   const avulsos = produtos.filter((p) => !ehKit(p));
   const resultado = produtos.filter(
-    (p) => (tipo === "todos" || (tipo === "kit") === ehKit(p)) && (!termo || normalizar(`${p.nome} ${p.desc}`).includes(termo)),
+    (p) => (tipo === "todos" || !ehKit(p)) && (!termo || normalizar(`${p.nome} ${p.desc}`).includes(termo)),
   );
   const grade = filtrando ? resultado : avulsos;
-  const titulo = !filtrando ? "Por disciplina" : tipo === "kit" ? "Kits" : tipo === "avulso" ? "Por disciplina" : "Resultados da busca";
+  const titulo = !filtrando || (tipo === "avulso" && !termo) ? "Por disciplina" : "Resultados da busca";
 
   return (
     <>
