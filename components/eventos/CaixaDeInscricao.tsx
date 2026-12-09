@@ -24,6 +24,7 @@ type Variacao = NonNullable<Evento["variacoes"]>[number];
 // dela e o carrinho reserva com o variacaoId. Sempre pelo checkout, que também fecha o total gratuito.
 export default function CaixaDeInscricao({
   preco,
+  precoCheio: precoCheioDoEvento,
   nota,
   cta,
   desabilitado,
@@ -33,6 +34,8 @@ export default function CaixaDeInscricao({
   esgotadoNaPagina = false,
 }: {
   preco: string;
+  // O "Preço cheio" do lote (Painel), riscado ao lado do preço no evento sem variações.
+  precoCheio?: string;
   nota: string;
   cta: string;
   desabilitado: boolean;
@@ -65,7 +68,7 @@ export default function CaixaDeInscricao({
   const precoNaTela = especial ? precoDoEspecial(especial.precoEmCentavos) : precoDaVitrine;
   // Riscado: com o especial, o que o aluno pagaria sem ele (o da variação, quando há); sem, o preço cheio do lote.
   const normal = especial ? (variacao ? parsePreco(variacao.preco) : especial.precoNormalEmCentavos / 100) : null;
-  const precoCheio = especial ? (normal !== null && normal * 100 > especial.precoEmCentavos ? (variacao ? variacao.preco : precoDoEspecial(especial.precoNormalEmCentavos)) : undefined) : variacao?.precoCheio;
+  const precoCheio = especial ? (normal !== null && normal * 100 > especial.precoEmCentavos ? (variacao ? variacao.preco : precoDoEspecial(especial.precoNormalEmCentavos)) : undefined) : comVariacoes ? variacao?.precoCheio : precoCheioDoEvento;
   // As sugestões de venda embaixo da inscrição: esgotado = todas as opções ou todas as vagas.
   const esgotado = esgotadoNaPagina || todasEsgotadas || (!!vagas && vagas.ocupadas >= vagas.total);
   const alvoDoEvento = alvoDoItem({ ...item, quantidade: 1 });

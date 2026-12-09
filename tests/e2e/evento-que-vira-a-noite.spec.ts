@@ -58,16 +58,28 @@ test.describe("JSON-LD do evento", () => {
 });
 
 test.describe("página do evento", () => {
-  test("corujão: o horário avisa que termina no dia seguinte, e a descrição curta tem o (+1)", () => {
+  test("corujão: a data com os dois dias e o horário simples (pedido de 09/12/2026)", () => {
     const e = paraEvento(evento("23:00:00", "06:00:00"));
-    expect(horarioDa(e)).toBe("23h–6h (termina no dia seguinte)");
-    expect(e.desc).toBe("Evento · 17/07 · 23h–6h (+1) · Presencial");
-    expect(e.detalhe?.specs.find((s) => s.label === "Data")?.valor).toContain("17");
+    expect(horarioDa(e)).toBe("23h–6h");
+    expect(e.detalhe?.specs.find((s) => s.label === "Data")?.valor).toMatch(/^17–18 \S+$/);
+    expect(e.desc).toBe("Evento · 17–18/07 · 23h–6h · Presencial");
+  });
+  test("corujão na virada do mês: as duas datas inteiras", () => {
+    const a = evento("22:30:00", "06:00:00");
+    a.detalhe = { ...a.detalhe, inicio: "2026-07-31", fim: "2026-07-31" };
+    expect(paraEvento(a).desc).toBe("Evento · 31/07 – 01/08 · 22h30–6h · Presencial");
+  });
+  test("o preço cheio do lote (Painel) vai riscado na página do evento; sem ele, nada", () => {
+    const a = evento("22:30:00", "06:00:00");
+    a.lote = { ordem: 1, rotulo: "Lote único", preco: 3000, quantidade: 140, restantesNoLote: 140, total: 1, precoCheio: 4000 } as AtividadeDaVitrine["lote"];
+    expect(paraEvento(a).precoCheio).toMatch(/^R\$\s40$/);
+    expect(paraEvento(evento("22:30:00", "06:00:00")).precoCheio).toBeUndefined();
   });
   test("evento comum e evento até a meia-noite: como sempre", () => {
     expect(horarioDa(paraEvento(evento("19:00:00", "21:00:00")))).toBe("19h–21h");
     expect(paraEvento(evento("19:00:00", "21:00:00")).desc).toBe("Evento · 17/07 · 19h–21h · Presencial");
     expect(horarioDa(paraEvento(evento("22:00:00", "00:00:00")))).toBe("22h–0h");
+    expect(paraEvento(evento("22:00:00", "00:00:00")).desc).toBe("Evento · 17/07 · 22h–0h · Presencial");
   });
 });
 

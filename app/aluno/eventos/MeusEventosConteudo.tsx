@@ -15,11 +15,16 @@ const desfecho = {
   AUSENTE: { label: "Não compareceu", tom: "vermelho" as const },
 };
 
+// O corujão (23:00 → 06:00) mostra os dois dias: "18–19/12/2026 · 22h30–6h"; na virada do mês, "31/12/2026 – 01/01/2027".
+function diasDoBloco(b: { data: string; inicio: string; fim: string }) {
+  const fim = fimDoEvento(b.data, b.inicio, b.fim);
+  if (!fim.viraANoite) return formatarData(b.data);
+  if (b.data.slice(0, 7) !== fim.dia.slice(0, 7)) return `${formatarData(b.data)} – ${formatarData(fim.dia)}`;
+  return `${b.data.slice(8, 10)}–${formatarData(fim.dia)}`;
+}
+
 function quando(a: AtividadeDoAluno) {
-  return a.quando
-    // O corujão (23:00 → 06:00) ganha o "(+1)": termina no dia seguinte.
-    .map((b) => `${formatarData(b.data)} · ${formatarHora(b.inicio)}–${formatarHora(b.fim)}${fimDoEvento(b.data, b.inicio, b.fim).viraANoite ? " (+1)" : ""}`)
-    .join(" | ");
+  return a.quando.map((b) => `${diasDoBloco(b)} · ${formatarHora(b.inicio)}–${formatarHora(b.fim)}`).join(" | ");
 }
 
 // Já aconteceu: tem desfecho, ou o fim do último bloco passou no horário de Brasília (o corujão do dia 17, às 06:00

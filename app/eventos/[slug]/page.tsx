@@ -149,6 +149,7 @@ export default async function EventoDetalhe({ params }: { params: Promise<{ slug
 
               <CaixaDeInscricao
                 preco={evento.preco}
+                precoCheio={evento.precoCheio}
                 nota={nota}
                 cta={cta}
                 desabilitado={emBreve || esgotado}

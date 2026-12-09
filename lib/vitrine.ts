@@ -233,6 +233,13 @@ function diaBarraMes(iso: string) {
   return `${dia}/${mes}`;
 }
 
+// Os dois dias do corujão: "18–19 dez" e "18–19/12" no mesmo mês; "31 dez – 01 jan" e "31/12 – 01/01" na virada.
+function doisDias(inicio: string, fim: string, formatar: (iso: string) => string) {
+  if (inicio.slice(0, 7) !== fim.slice(0, 7)) return `${formatar(inicio)} – ${formatar(fim)}`;
+  const [, mes] = formatar(fim).split(/(?=[ /])/);
+  return `${inicio.slice(8, 10)}–${fim.slice(8, 10)}${mes}`;
+}
+
 const precoEmTexto = precoSemCentavosZerados;
 
 function mesesEntre(inicio: string, fim: string) {
@@ -484,16 +491,17 @@ export function paraEvento(a: AtividadeDaVitrine): Evento {
   const online = d.modalidade === "ONLINE";
   // Quando acaba: no corujão (23:00 → 06:00) e no evento até a meia-noite, no dia seguinte (lib/fim-do-evento.ts).
   const fim = data && horaInicio && horaFim ? fimDoEvento(data, horaInicio, horaFim, dataFim) : null;
-  const horas = horaInicio ? [formatarHora(horaInicio), horaFim && formatarHora(horaFim)].filter(Boolean).join("–") : "";
-  // "23h–6h (termina no dia seguinte)" na página; "23h–6h (+1)" na descrição curta. A "Data" segue o dia de início.
-  const horario = fim?.viraANoite ? `${horas} (termina no dia seguinte)` : horas;
-  const horarioCurto = fim?.viraANoite ? `${horas} (+1)` : horas;
+  const horario = horaInicio ? [formatarHora(horaInicio), horaFim && formatarHora(horaFim)].filter(Boolean).join("–") : "";
+  // O corujão mostra os dois dias na data ("18–19 dez", "18–19/12") e o horário simples ("22h30–6h"), pedido de
+  // 09/12/2026. O evento até a meia-noite não vira a noite: fica com um dia só.
+  const dataNaPagina = data && (fim?.viraANoite ? doisDias(data, fim.dia, diaEMes) : diaEMes(data));
+  const dataCurta = data && (fim?.viraANoite ? doisDias(data, fim.dia, diaBarraMes) : diaBarraMes(data));
   const gratuito = !!a.gratuita || a.preco === 0;
   const vagas = vagasDa(a);
   const comHora = (dia: string | null, hora: string | null) => (dia && hora ? noHorarioDeBrasilia(dia, hora) : undefined);
 
   const specs = [
-    data && { label: "Data", valor: diaEMes(data) },
+    dataNaPagina && { label: "Data", valor: dataNaPagina },
     horario && { label: "Horário", valor: horario },
     { label: "Formato", valor: formato },
     vagas.vagasTotal !== undefined
@@ -503,7 +511,7 @@ export function paraEvento(a: AtividadeDaVitrine): Evento {
 
   // AULAO ou EVENTO (corujão, gincana, palestra); sem a espécie (API antiga), "Evento".
   const especie = simulado ? "Simulado" : d.especie === "AULAO" ? "Aulão" : "Evento";
-  const desc = [especie, data && diaBarraMes(data), horarioCurto, formato].filter(Boolean).join(" · ");
+  const desc = [especie, dataCurta, horario, formato].filter(Boolean).join(" · ");
   // Variação esgotada: acabou o teto dela, ou, sem teto próprio, as vagas do evento.
   const restantesDoEvento = vagas.vagasTotal !== undefined ? vagas.vagasTotal - vagas.vagasOcupadas : null;
   const variacoes = (a.variacoes ?? []).map((v) => {
@@ -518,8 +526,12 @@ export function paraEvento(a: AtividadeDaVitrine): Evento {
     };
   });
 
+  // O "Preço cheio" do Painel (lote.precoCheio), riscado na página, como na turma. Antes o evento só lia o das variações.
+  const precoCheio = gratuito ? null : precoCheioDa(a);
+
   return {
     ...(variacoes.length > 0 && { variacoes }),
+    ...(precoCheio !== null && { precoCheio: precoEmTexto(emReais(precoCheio)) }),
     ...(a.vendaAte && { vendaAte: a.vendaAte }),
     slug: slugDa(a),
     idNaApi: a.id,

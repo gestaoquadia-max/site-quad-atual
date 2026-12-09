@@ -90,6 +90,8 @@ export type Evento = {
   nome: string;
   desc: string;
   preco: string;
+  // O preço de antes, riscado na página (o "Preço cheio" do lote no Painel); só quando é maior que o atual.
+  precoCheio?: string;
   status: "aberta" | "breve" | "encerrada";
   statusLabel: string;
   // Opções do mesmo evento (14/11/2026, como as da excursão): cadastros com o mesmo nome (sem o " — OPÇÃO" do fim), a
