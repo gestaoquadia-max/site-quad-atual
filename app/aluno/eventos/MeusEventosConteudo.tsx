@@ -3,6 +3,7 @@
 import EstadoLista from "@/components/EstadoLista";
 import { CLASSE_DO_CARTAO, Etiqueta } from "@/components/aluno/CabecalhoDoAluno";
 import { listarMinhasInscricoes, type AtividadeDoAluno } from "@/lib/api";
+import { jaTerminou, fimDoEvento } from "@/lib/fim-do-evento";
 import { formatarData, formatarHora } from "@/lib/format";
 import { useCarregar } from "@/lib/useCarregar";
 import { useCarregandoUsuario, useUsuarioAtual } from "@/lib/usuario";
@@ -16,14 +17,15 @@ const desfecho = {
 
 function quando(a: AtividadeDoAluno) {
   return a.quando
-    .map((b) => `${formatarData(b.data)} · ${formatarHora(b.inicio)}–${formatarHora(b.fim)}`)
+    // O corujão (23:00 → 06:00) ganha o "(+1)": termina no dia seguinte.
+    .map((b) => `${formatarData(b.data)} · ${formatarHora(b.inicio)}–${formatarHora(b.fim)}${fimDoEvento(b.data, b.inicio, b.fim).viraANoite ? " (+1)" : ""}`)
     .join(" | ");
 }
 
-// Data do último bloco: depois dela, a atividade já aconteceu.
-function terminou(a: AtividadeDoAluno, hoje: string) {
-  const ultimo = a.quando.map((b) => b.data).sort().at(-1);
-  return a.desfecho !== null || (!!ultimo && ultimo < hoje);
+// Já aconteceu: tem desfecho, ou o fim do último bloco passou no horário de Brasília (o corujão do dia 17, às 06:00
+// do dia 18). Antes a conta era pelo dia em UTC, que depois das 21h já é amanhã.
+function terminou(a: AtividadeDoAluno, agora: Date) {
+  return a.desfecho !== null || jaTerminou(a.quando, agora);
 }
 
 const MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
@@ -59,10 +61,10 @@ export default function MeusEventosConteudo() {
   const { carregando, dados, erro, tentarNovamente } = useCarregar(alunoId, carregarInscricoes);
   const semCadastroDeAluno = !carregandoUsuario && !alunoId;
 
-  const hoje = new Date().toISOString().slice(0, 10);
+  const agora = new Date();
   const atividades = dados ?? [];
-  const proximas = atividades.filter((a) => !terminou(a, hoje));
-  const anteriores = atividades.filter((a) => terminou(a, hoje)).reverse();
+  const proximas = atividades.filter((a) => !terminou(a, agora));
+  const anteriores = atividades.filter((a) => terminou(a, agora)).reverse();
 
   return (
     <EstadoLista

@@ -7,6 +7,7 @@ import type { ProdutoDaLoja } from "./conteudo";
 import type { Carreira, Edicao } from "./simulados";
 import type { Combo } from "./combos";
 import { formatarHora, parsePreco, precoSemCentavosZerados } from "./format";
+import { fimDoEvento, noHorarioDeBrasilia } from "./fim-do-evento";
 import { API_URL, lerErro } from "./http";
 import { CONCURSOS_DO_COMBO, codigoNormalizado } from "./black/catalogo";
 import { agruparViagens, jaPassou, lerNomeDaExcursao, linhasDaDescricao, type Excursao, type ViagemDeExcursao } from "./excursoes";
@@ -34,7 +35,7 @@ type TipoDeAtividade = "TURMA" | "EVENTO" | "SIMULADO";
 // Resposta da vitrine em 23/10/2026 (modelo novo do banco). `preco` em CENTAVOS de reais (desde 23/10/2026; antes,
 // reais inteiros), o do lote vigente; as vagas são as de quem paga em reais (cartão e PIX).
 // Os campos de Quad Coins são do app Viver o Quad e o site ignora.
-type AtividadeDaVitrine = {
+export type AtividadeDaVitrine = {
   tipo: TipoDeAtividade;
   id: string;
   nome: string;
@@ -470,7 +471,8 @@ export async function buscarTurmaComTurnos(slug: string): Promise<{ turma: Turma
 
 // ---------- Eventos e simulados ----------
 
-function paraEvento(a: AtividadeDaVitrine): Evento {
+// Exportada para os testes (tests/e2e/evento-que-vira-a-noite.spec.ts).
+export function paraEvento(a: AtividadeDaVitrine): Evento {
   const d = a.detalhe ?? {};
   const simulado = a.tipo === "SIMULADO";
   // Simulado: data em `data`, horas em `inicio`/`fim`. Evento: datas em `inicio`/`fim`, horas em `horaInicio`/`horaFim`.
@@ -480,10 +482,15 @@ function paraEvento(a: AtividadeDaVitrine): Evento {
   const dataFim = (simulado ? d.data : d.fim) ?? data;
   const formato = rotulo(FORMATO, d.modalidade) || "Presencial";
   const online = d.modalidade === "ONLINE";
-  const horario = horaInicio ? [formatarHora(horaInicio), horaFim && formatarHora(horaFim)].filter(Boolean).join("–") : "";
+  // Quando acaba: no corujão (23:00 → 06:00) e no evento até a meia-noite, no dia seguinte (lib/fim-do-evento.ts).
+  const fim = data && horaInicio && horaFim ? fimDoEvento(data, horaInicio, horaFim, dataFim) : null;
+  const horas = horaInicio ? [formatarHora(horaInicio), horaFim && formatarHora(horaFim)].filter(Boolean).join("–") : "";
+  // "23h–6h (termina no dia seguinte)" na página; "23h–6h (+1)" na descrição curta. A "Data" segue o dia de início.
+  const horario = fim?.viraANoite ? `${horas} (termina no dia seguinte)` : horas;
+  const horarioCurto = fim?.viraANoite ? `${horas} (+1)` : horas;
   const gratuito = !!a.gratuita || a.preco === 0;
   const vagas = vagasDa(a);
-  const comHora = (dia: string | null, hora: string | null) => (dia && hora ? `${dia.slice(0, 10)}T${hora.slice(0, 5)}:00-03:00` : undefined);
+  const comHora = (dia: string | null, hora: string | null) => (dia && hora ? noHorarioDeBrasilia(dia, hora) : undefined);
 
   const specs = [
     data && { label: "Data", valor: diaEMes(data) },
@@ -496,7 +503,7 @@ function paraEvento(a: AtividadeDaVitrine): Evento {
 
   // AULAO ou EVENTO (corujão, gincana, palestra); sem a espécie (API antiga), "Evento".
   const especie = simulado ? "Simulado" : d.especie === "AULAO" ? "Aulão" : "Evento";
-  const desc = [especie, data && diaBarraMes(data), horario, formato].filter(Boolean).join(" · ");
+  const desc = [especie, data && diaBarraMes(data), horarioCurto, formato].filter(Boolean).join(" · ");
   // Variação esgotada: acabou o teto dela, ou, sem teto próprio, as vagas do evento.
   const restantesDoEvento = vagas.vagasTotal !== undefined ? vagas.vagasTotal - vagas.vagasOcupadas : null;
   const variacoes = (a.variacoes ?? []).map((v) => {
@@ -525,7 +532,7 @@ function paraEvento(a: AtividadeDaVitrine): Evento {
     ...situacao(a, "Inscrições abertas"),
     detalhe: {
       inicio: comHora(data, horaInicio),
-      fim: comHora(dataFim, horaFim),
+      fim: fim ? comHora(fim.dia, fim.hora) : comHora(dataFim, horaFim),
       // O texto como foi digitado (recado da API de 19/11/2026): o trim só testa o vazio.
       lead: d.resumo?.trim() ? d.resumo : d.descricao?.trim() ? d.descricao : desc,
       sobre: [],

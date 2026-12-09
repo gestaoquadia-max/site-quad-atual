@@ -4,6 +4,7 @@ import Link from "next/link";
 import EstadoLista from "@/components/EstadoLista";
 import CabecalhoDoAluno, { CLASSE_DO_BOTAO_PEQUENO, CLASSE_DO_CARTAO, CLASSE_DO_SELO } from "@/components/aluno/CabecalhoDoAluno";
 import { listarMatriculasDoAluno, listarMeusMateriais, listarMinhasInscricoes } from "@/lib/api";
+import { blocoTerminou } from "@/lib/fim-do-evento";
 import { formatarData } from "@/lib/format";
 import { useCarregar } from "@/lib/useCarregar";
 import { useCarregandoUsuario, useUsuarioAtual } from "@/lib/usuario";
@@ -13,15 +14,15 @@ const MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "O
 
 // Resumo do painel. Materiais e eventos que falharem não derrubam o painel: contam como vazios.
 async function carregarResumo(alunoId: string) {
-  const hoje = new Date().toISOString().slice(0, 10);
+  const agora = new Date();
   const [matriculas, materiais, inscricoes] = await Promise.all([
     listarMatriculasDoAluno(alunoId),
     listarMeusMateriais().catch(() => []),
     listarMinhasInscricoes().catch(() => []),
   ]);
   const proximaData = inscricoes
-    .flatMap((a) => a.quando.map((b) => b.data))
-    .filter((d) => d >= hoje)
+    // O próximo bloco que ainda não acabou, no horário de Brasília (o corujão segue na madrugada); mostra o dia de início.
+    .flatMap((a) => a.quando.filter((b) => !blocoTerminou(b, agora)).map((b) => b.data))
     .sort()[0];
   return {
     turmasAtivas: matriculas.filter((m) => m.situacao === "ATIVA").length,
