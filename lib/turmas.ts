@@ -133,6 +133,12 @@ const INSIGNIA_FIXA: Record<string, string> = {
   bope: "/images/turmas-insignias/bope.webp",
 };
 
+// A insígnia fixa de um nível da PMBA (BOPE, PATAMO, RONDESP); null fora deles. É também a de cada turma do nível
+// (lib/vitrine.ts), no lugar da imagem cadastrada nela; antes a SD PATAMO 18/01, sem imagem, saía com a marca do Quad.
+export function insigniaFixaDoNivel(nivel: string | null | undefined): string | null {
+  return (nivel && INSIGNIA_FIXA[nivel]) || null;
+}
+
 // Insígnia de uma MODALIDADE: a fixa (acima) ou, sem ela, a imagem cadastrada na API numa turma da modalidade (a API
 // não tem imagem por modalidade, e a imagem de cada turma é a insígnia). Sem nenhuma, null: a marca do Quad.
 export function insigniaDaModalidade(turmas: { modalidadeId: string; insignia: string | null }[] | null, id: string): string | null {
