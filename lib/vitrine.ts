@@ -374,9 +374,9 @@ function paraTurma(a: AtividadeDaVitrine): Turma {
     ...(a.vendaAte && { vendaAte: a.vendaAte }),
     // Nível (RONDESP, PATAMO, BOPE) só na PMBA; fora dela a turma não tem nível.
     modalidade: nivel,
-    // Turma de um nível (BOPE, PATAMO, RONDESP): a insígnia do nível, a mesma do cartão dele, seja qual for a imagem
-    // cadastrada (pedido de 10/12/2026). Só a turma sem nível usa a imagem dela; sem nenhuma, a marca do Quad.
-    insignia: insigniaFixaDoNivel(nivel) ?? a.imagemUrl ?? null,
+    // A imagem cadastrada na turma vem sempre primeiro. Sem ela, a insígnia fixa do nível (BOPE, PATAMO, RONDESP), a
+    // mesma do cartão dele; fora deles, a marca do Quad (pedido de 10/12/2026).
+    insignia: a.imagemUrl ?? insigniaFixaDoNivel(nivel),
     // Sem modalidade, o cartão da escolha de modalidade leva o nome limpo ("MISSÃO 1º PASSO"), sem turno nem data.
     modalidadeNome: colunas.modalidade ?? nomeLimpoDaTurma(a.nome),
     modalidadeId: slugDoNome(colunas.modalidade ?? a.nome),
