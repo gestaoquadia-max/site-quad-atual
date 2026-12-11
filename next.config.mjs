@@ -75,6 +75,9 @@ const nextConfig = {
   poweredByHeader: false,
   // Fotos de turmas e eventos cadastradas na API ficam nos buckets S3 da AWS (ex.: api-quad-dev-imagens).
   images: {
+    // 75 é o padrão; 90 nas fotos dos aprovados (components/aprovados/CarrosselDeAprovados.tsx), noturnas e já
+    // comprimidas, que no 75 perdiam detalhe (pedido de 11/12/2026). Qualidade fora desta lista o Next recusa.
+    qualities: [75, 90],
     remotePatterns: [{ protocol: "https", hostname: "*.s3.amazonaws.com", pathname: "/imagens/**" }],
   },
   async headers() {

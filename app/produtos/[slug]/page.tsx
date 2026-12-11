@@ -5,7 +5,7 @@ import VerItem from "@/components/VerItem";
 import { parsePreco } from "@/lib/format";
 import { metadadosDaPagina } from "@/lib/seo";
 import { buscarMaterial, listarMateriais } from "@/lib/vitrine";
-import CapaDoLivro, { CORES_DA_CAPA } from "@/components/CapaDoLivro";
+import CapaDoLivro, { ArteDoMaterial, CORES_DA_CAPA } from "@/components/CapaDoLivro";
 import CompraDoMaterial from "@/components/materiais/CompraDoMaterial";
 import { ehKit } from "@/lib/materiais";
 import PaginaEmEspera from "@/components/PaginaEmEspera";
@@ -60,12 +60,23 @@ export default async function ProdutoDetalhe({ params }: { params: Promise<{ slu
           </nav>
 
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,380px),1fr))] items-center gap-[clamp(32px,5vw,64px)]">
-            <div className="relative flex justify-center py-6">
-              <div aria-hidden="true" className="absolute bottom-2 left-[22%] right-[22%] h-6 rounded-full bg-black/60 blur-[14px]" />
-              <div className="relative w-[min(340px,70%)]">
-                <CapaDoLivro titulo={produto.nome} cor={CORES_DA_CAPA[indice % CORES_DA_CAPA.length]} tamanhoDoTitulo={30} />
+            {/* A arte cadastrada, quando houver (inteira, quadrada); sem ela, a capa desenhada. */}
+            {produto.imagem ? (
+              <ArteDoMaterial
+                imagem={produto.imagem}
+                titulo={produto.nome}
+                tamanhos="(min-width: 1024px) 520px, 100vw"
+                prioridade
+                className="mx-auto aspect-square w-full max-w-[520px] rounded-[22px] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]"
+              />
+            ) : (
+              <div className="relative flex justify-center py-6">
+                <div aria-hidden="true" className="absolute bottom-2 left-[22%] right-[22%] h-6 rounded-full bg-black/60 blur-[14px]" />
+                <div className="relative w-[min(340px,70%)]">
+                  <CapaDoLivro titulo={produto.nome} cor={CORES_DA_CAPA[indice % CORES_DA_CAPA.length]} tamanhoDoTitulo={30} />
+                </div>
               </div>
-            </div>
+            )}
 
             <div>
               <div className="text-xs font-semibold uppercase tracking-[0.14em] text-azul-ceu">{kit ? "Kit de materiais" : "Material de estudo"}</div>

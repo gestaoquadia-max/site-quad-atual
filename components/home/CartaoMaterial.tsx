@@ -6,7 +6,7 @@ import type { Produto } from "@/lib/data";
 import { useCart } from "@/lib/cart";
 import { idDoItem } from "@/lib/itens";
 import { Brilho } from "../Brilho";
-import CapaDoLivro, { CORES_DA_CAPA } from "../CapaDoLivro";
+import CapaDoLivro, { ArteDoMaterial, CORES_DA_CAPA } from "../CapaDoLivro";
 import { usePrecoDoCartao } from "@/lib/especiais";
 import SeloDoEspecial from "../SeloDoEspecial";
 import { FORMATOS_DO_MATERIAL, aVenda, alvoDaOferta, formatoInicial, ofertaDo, rotuloDeIndisponivel } from "@/lib/materiais";
@@ -26,7 +26,9 @@ export function PrecoEmDestaque({ preco, claro = false }: { preco: string; claro
   );
 }
 
-function Capa({ titulo, cor }: { titulo: string; cor: string }) {
+// Com a arte cadastrada, ela ocupa o topo do cartão inteiro (quadrado, a mesma altura do cartão com a capa desenhada).
+function Capa({ titulo, cor, imagem }: { titulo: string; cor: string; imagem?: string }) {
+  if (imagem) return <ArteDoMaterial imagem={imagem} titulo={titulo} tamanhos="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw" className="aspect-square w-full" />;
   return (
     <div className="relative flex justify-center bg-[radial-gradient(60%_70%_at_50%_35%,rgba(47,134,255,0.22),transparent_75%),linear-gradient(180deg,#14304F,#102641)] pb-[30px] pt-8">
       <div aria-hidden="true" className="absolute bottom-[18px] left-[18%] right-[18%] h-[18px] rounded-full bg-black/55 blur-[10px]" />
@@ -97,7 +99,7 @@ export default function CartaoMaterial({ produto, indice }: { produto: Produto; 
       className="relative flex h-full flex-col overflow-hidden rounded-[18px] border border-white/[0.08] bg-marinho-800 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-[3px] hover:border-[rgba(111,174,255,0.45)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_28px_50px_-26px_rgba(0,0,0,0.8)]"
     >
       <Brilho />
-      <Capa titulo={produto.nome} cor={CORES_DA_CAPA[indice % CORES_DA_CAPA.length]} />
+      <Capa titulo={produto.nome} cor={CORES_DA_CAPA[indice % CORES_DA_CAPA.length]} imagem={produto.imagem} />
       <div className="relative flex flex-1 flex-col p-5">
         <h3 className="mb-1.5 font-display text-[19px] font-extrabold leading-[1.2] tracking-[-0.02em]">{produto.nome}</h3>
         {/* Sem a descrição no cartão (pedido de 01/12/2026): ela fica só na página do material (app/produtos/[slug]). */}

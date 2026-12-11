@@ -114,7 +114,7 @@ export default function CatalogoDeMateriais({ produtos: lista }: { produtos: Pro
                       zIndex: i === 1 ? 3 : 2 - Math.abs(i - 1),
                     }}
                   >
-                    <CapaDoLivro titulo={p.nome} cor={CORES_DA_CAPA[i]} tamanhoDoTitulo={15} />
+                    <CapaDoLivro titulo={p.nome} cor={CORES_DA_CAPA[i]} tamanhoDoTitulo={15} imagem={p.imagem} tamanhos="170px" />
                   </div>
                 ))}
               </div>

@@ -77,7 +77,7 @@ export default function CarrosselDeAprovados({ fotos, titulo: Titulo = "h1" }: {
             >
               <figure className={`moldura-de-aprovado rounded-[22px] p-1.5 ${INCLINACOES[i % 4]}`}>
                 <div className="relative aspect-[3/4] overflow-hidden rounded-[17px] bg-marinho-900">
-                  <Image src={`/images/aprovados/${f.src}`} alt={f.alt} fill sizes="(min-width: 1024px) 300px, (min-width: 640px) 45vw, 90vw" className="object-cover" />
+                  <Image src={`/images/aprovados/${f.src}`} alt={f.alt} fill quality={90} sizes="(min-width: 1024px) 300px, (min-width: 640px) 45vw, 90vw" className="object-cover" />
                   <figcaption className="faixa-de-aprovado absolute inset-x-0 bottom-0 flex items-center gap-3 px-4 py-3.5">
                     <span className="grid size-9 flex-none place-items-center rounded-full bg-azul">
                       <Check />
