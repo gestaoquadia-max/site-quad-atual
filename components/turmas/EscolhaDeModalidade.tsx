@@ -726,9 +726,11 @@ export default function EscolhaDeModalidade({
 
               {opcoes.length > 0 && (
                 // Com uma ou duas modalidades, os cartões ficam do tamanho dos da PMBA (um terço da largura), sem esticar.
-                // Com mais de três, rolam para o lado (FaixaDeModalidades), três por vez.
+                // Com mais de três, rolam para o lado (FaixaDeModalidades), três por vez; em "Todos os concursos", não:
+                // todas aparecem de uma vez, lado a lado (pedido de 16/12/2026, a MINI TURMA do réveillon ficava escondida
+                // como quarta do carrossel).
                 <FaixaDeModalidades
-                  rolavel={opcoes.length > 3}
+                  rolavel={opcoes.length > 3 && aba !== TODOS}
                   className={`mt-[clamp(40px,5vw,72px)] ${opcoes.length === 1 ? "max-w-[440px]" : opcoes.length === 2 ? "max-w-[900px]" : ""}`}
                 >
                   {opcoes.map((m) => {
