@@ -1,7 +1,7 @@
 import type { ItemDaBusca } from "@/lib/busca";
 import { listarCombos, precoDoCombo } from "@/lib/combos";
 import { precoSemCentavosZerados } from "@/lib/format";
-import { comAsCarreirasDosExtras, listarCarreiras, listarEventos, listarExcursoes, listarMateriais, listarProdutosDaLoja, listarSimuladosExtras, listarTurmas } from "@/lib/vitrine";
+import { comAsCarreirasDosExtras, listarCarreiras, listarEventos, listarExcursoes, listarMateriais, listarMateriaisGratuitos, listarProdutosDaLoja, listarSimuladosExtras, listarTurmas } from "@/lib/vitrine";
 
 // O índice da busca do menu (lib/busca.ts): tudo o que está à venda, com nome, preço e link, vindo da vitrine da API.
 // Fica em cache por 60 segundos, como as páginas (SEGUNDOS_DE_CACHE em lib/vitrine.ts): a busca não chama a API a cada
@@ -12,7 +12,7 @@ export const revalidate = 60;
 const emReais = (centavos: number) => precoSemCentavosZerados(centavos / 100);
 
 export async function GET() {
-  const [turmas, carreiras, extras, combos, eventos, excursoes, materiais, loja] = await Promise.all([
+  const [turmas, carreiras, extras, combos, eventos, excursoes, materiais, gratuitos, loja] = await Promise.all([
     listarTurmas(),
     listarCarreiras(),
     listarSimuladosExtras(),
@@ -20,6 +20,7 @@ export async function GET() {
     listarEventos(),
     listarExcursoes(),
     listarMateriais(),
+    listarMateriaisGratuitos(),
     listarProdutosDaLoja(),
   ]);
 
@@ -84,6 +85,16 @@ export async function GET() {
       esgotado: p.esgotado,
       href: `/produtos/${p.slug}`,
       termos: `${p.tag} ${p.desc} apostila material`,
+    })),
+    // Os editais verticalizados gratuitos (components/materiais/EditaisGratuitos.tsx).
+    ...(gratuitos ?? []).map((p) => ({
+      tipo: "material" as const,
+      titulo: p.nome,
+      detalhe: "Gratuito · PDF",
+      preco: p.preco,
+      esgotado: p.esgotado,
+      href: `/produtos/${p.slug}`,
+      termos: `${p.tag} ${p.desc} edital verticalizado gratis gratuito`,
     })),
     // Os planos das Mentorias são fixos (como no menu do topo), sem preço aqui: o preço fica na página delas.
     { tipo: "mentoria", titulo: "Mentoria", detalhe: "12 meses de acesso", href: "/mentorias", termos: "mentorias do quad cronograma estrategia" },

@@ -5,6 +5,9 @@ export function getIniciais(nome: string) {
   return (primeira + ultima).toUpperCase();
 }
 
+// O preço em texto do que sai de graça (o material com o PDF gratuito, lib/vitrine.ts). parsePreco lê como 0.
+export const PRECO_GRATUITO = "Gratuito";
+
 // "R$ 1.197,00" → 1197; "Gratuito" → 0; "Consulte" ou "—" → null.
 export function parsePreco(preco: string): number | null {
   const normalizado = preco.trim().toLowerCase();

@@ -1,6 +1,7 @@
 import { metadadosDaPagina } from "@/lib/seo";
-import { listarMateriais, listarMateriaisDaBlack } from "@/lib/vitrine";
+import { listarMateriais, listarMateriaisDaBlack, listarMateriaisGratuitos } from "@/lib/vitrine";
 import CatalogoDeMateriais from "@/components/materiais/CatalogoDeMateriais";
+import EditaisGratuitos from "@/components/materiais/EditaisGratuitos";
 import SecaoDeCombos from "@/components/combos/SecaoDeCombos";
 import { listarCombosDaArea } from "@/lib/combos";
 import PaginaEmEspera from "@/components/PaginaEmEspera";
@@ -68,10 +69,11 @@ export default async function ProdutosPage() {
       </PaginaEmEspera>
     );
   }
-  const [produtos, combos] = await Promise.all([listarMateriais(), listarCombosDaArea("materiais")]);
+  const [produtos, gratuitos, combos] = await Promise.all([listarMateriais(), listarMateriaisGratuitos(), listarCombosDaArea("materiais")]);
   return (
     <PaginaEmEspera area="materiais" titulo="Materiais de estudo">
       <CatalogoDeMateriais produtos={produtos} />
+      <EditaisGratuitos produtos={gratuitos} />
       <SecaoDeCombos
         combos={combos}
         titulo="Combos com materiais"

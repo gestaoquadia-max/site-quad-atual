@@ -6,7 +6,7 @@ import type { Evento, Produto, Professor, Turma } from "./data";
 import type { ProdutoDaLoja } from "./conteudo";
 import type { Carreira, Edicao } from "./simulados";
 import type { Combo } from "./combos";
-import { formatarHora, parsePreco, precoSemCentavosZerados } from "./format";
+import { PRECO_GRATUITO, formatarHora, parsePreco, precoSemCentavosZerados } from "./format";
 import { fimDoEvento, noHorarioDeBrasilia } from "./fim-do-evento";
 import { API_URL, lerErro } from "./http";
 import { CONCURSOS_DO_COMBO, codigoNormalizado } from "./black/catalogo";
@@ -880,7 +880,8 @@ type ItemDaVitrine = {
     materia?: { id: string; nome: string } | null;
     plataformas?: ("IMPRESSO" | "DIGITAL")[];
     // precoCheio: o preço de antes, riscado na Black (pedido 2 de docs/pedidos-backend-black.md; nulo enquanto não vem).
-    digital?: { preco: number | null; aVenda: boolean; precoCheio?: number | null } | null;
+    // gratuito: o PDF sai de graça (preco nulo), como os editais verticalizados de 21/12/2026; vai ao carrinho por R$ 0.
+    digital?: { preco: number | null; aVenda: boolean; precoCheio?: number | null; gratuito?: boolean } | null;
     plataforma?: "IMPRESSO" | "DIGITAL";
   } | null;
   imagemUrl: string | null;
@@ -922,12 +923,28 @@ async function buscarItem(endereco: string): Promise<ItemDaVitrine | null> {
   return item === NAO_ENCONTRADA ? null : item;
 }
 
+// Toda a vitrine de itens: a API entrega em páginas de até 100. Até 21/12/2026 o site lia só a primeira; com os 49
+// editais verticalizados a vitrine chegou a 89 itens, e o que passasse de 100 sumiria das listas sem aviso.
+const ITENS_POR_PAGINA = 100;
+async function listarTodaAVitrine(): Promise<ItemDaVitrine[]> {
+  const itens: ItemDaVitrine[] = [];
+  for (let numero = 0; numero < 20; numero++) {
+    const pagina = await lerDaVitrine<Pagina<ItemDaVitrine> & { totalPaginas?: number }>(`/api/loja/vitrine?tamanho=${ITENS_POR_PAGINA}&pagina=${numero}`);
+    if (pagina === NAO_ENCONTRADA) break;
+    itens.push(...pagina.conteudo);
+    const ultima = pagina.totalPaginas !== undefined ? numero + 1 >= pagina.totalPaginas : pagina.conteudo.length < ITENS_POR_PAGINA;
+    if (ultima) break;
+  }
+  return itens;
+}
+
 async function listarItens(): Promise<ItemDaVitrine[]> {
-  const pagina = await lerDaVitrine<Pagina<ItemDaVitrine>>("/api/loja/vitrine?tamanho=100");
   // A vitrine lista do mais novo ao mais antigo; o site mostra na ordem do cadastro.
-  // Fica de fora o que não se vende em reais (skin, mentoria). O material só digital tem o preço em `material.digital`.
+  // Fica de fora o que não se vende em reais (skin, mentoria). O material só digital tem o preço em `material.digital`;
+  // o material com o PDF gratuito entra (vai ao carrinho por R$ 0).
   const temPreco = (i: ItemDaVitrine) => (i.preco != null && i.preco > 0) || (i.material?.digital?.preco ?? 0) > 0;
-  return pagina === NAO_ENCONTRADA ? [] : pagina.conteudo.filter(temPreco).reverse();
+  const pdfGratuito = (i: ItemDaVitrine) => ehMaterial(i) && i.material?.digital?.gratuito === true;
+  return (await listarTodaAVitrine()).filter((i) => temPreco(i) || pdfGratuito(i)).reverse();
 }
 
 const ehMaterial = (i: ItemDaVitrine) => i.tipo === "MATERIAL" || i.tipo === "MODULOS";
@@ -944,6 +961,8 @@ function ofertasDoItem(i: ItemDaVitrine): { formato: FormatoDoMaterial; preco: n
     // Antes da V144, o preço do digital vinha no topo do item.
     const preco = m?.digital ? m.digital.preco : m?.plataformas ? null : i.preco;
     if (preco) ofertas.push({ formato: "digital", preco, esgotado: false, indisponivel: m?.digital ? !m.digital.aVenda : false });
+    // O PDF gratuito (sem preço): oferta de R$ 0, que o carrinho fecha como pedido gratuito.
+    else if (m?.digital?.gratuito) ofertas.push({ formato: "digital", preco: 0, esgotado: false, indisponivel: !m.digital.aVenda });
   }
   if (plataformas.includes("IMPRESSO") && i.preco) {
     ofertas.push({ formato: "impresso", preco: i.preco, esgotado: i.restantes !== null && i.restantes <= 0, indisponivel: false });
@@ -970,7 +989,14 @@ function paraMaterial(itens: ItemDaVitrine[]): Produto {
       const { item, oferta } = porFormato.get(f)!;
       return [
         f,
-        { slug: slugDa(item), idNaApi: item.id, preco: precoEmTexto(emReais(oferta.preco)), esgotado: oferta.esgotado, indisponivel: oferta.indisponivel, estoque: f === "impresso" ? item.restantes : null },
+        {
+          slug: slugDa(item),
+          idNaApi: item.id,
+          preco: oferta.preco > 0 ? precoEmTexto(emReais(oferta.preco)) : PRECO_GRATUITO,
+          esgotado: oferta.esgotado,
+          indisponivel: oferta.indisponivel,
+          estoque: f === "impresso" ? item.restantes : null,
+        },
       ];
     }),
   ) as Produto["ofertas"];
@@ -1121,9 +1147,22 @@ export function comAsCarreirasDosExtras(carreiras: Carreira[], extras: SimuladoE
   return todas;
 }
 
+// O material só com o PDF gratuito (os editais verticalizados de 21/12/2026): sem oferta paga em nenhum formato.
+const ehSoGratuito = (i: ItemDaVitrine) => i.material?.digital?.gratuito === true && ofertasDoItem(i).every((o) => o.preco === 0);
+
+// Os materiais à venda (pagos). Os gratuitos ficam em listarMateriaisGratuitos, numa seção própria da página de
+// Materiais, para não encher a home, o menu e a lista de apostilas.
 export async function listarMateriais(): Promise<Produto[] | null> {
   try {
-    return agruparMateriais((await listarItens()).filter((i) => !ehSimuladoExtra(i)));
+    return agruparMateriais((await listarItens()).filter((i) => !ehSimuladoExtra(i) && !ehSoGratuito(i)));
+  } catch {
+    return null;
+  }
+}
+
+export async function listarMateriaisGratuitos(): Promise<Produto[] | null> {
+  try {
+    return agruparMateriais((await listarItens()).filter((i) => !ehSimuladoExtra(i) && ehSoGratuito(i)));
   } catch {
     return null;
   }

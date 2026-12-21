@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import VerItem from "@/components/VerItem";
 import { parsePreco } from "@/lib/format";
 import { metadadosDaPagina } from "@/lib/seo";
-import { buscarMaterial, listarMateriais } from "@/lib/vitrine";
+import { buscarMaterial, listarMateriais, listarMateriaisGratuitos } from "@/lib/vitrine";
 import CapaDoLivro, { ArteDoMaterial, CORES_DA_CAPA } from "@/components/CapaDoLivro";
 import CompraDoMaterial from "@/components/materiais/CompraDoMaterial";
 import { ehKit } from "@/lib/materiais";
@@ -17,7 +17,8 @@ import { LinkParaADescricao, SobreOProduto } from "@/components/TextoDoProduto";
 export const revalidate = 60;
 
 export async function generateStaticParams() {
-  return ((await listarMateriais()) ?? []).map((p) => ({ slug: p.slug }));
+  const [materiais, gratuitos] = await Promise.all([listarMateriais(), listarMateriaisGratuitos()]);
+  return [...(materiais ?? []), ...(gratuitos ?? [])].map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

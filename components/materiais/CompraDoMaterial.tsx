@@ -9,6 +9,7 @@ import { precoDoEspecial, useEspecial } from "@/lib/especiais";
 import SeloDoEspecial from "../SeloDoEspecial";
 import BotoesDeCompra from "../BotoesDeCompra";
 import SugestoesDoProduto from "../sugestoes/SugestoesDoProduto";
+import { PRECO_GRATUITO } from "@/lib/format";
 import { FORMATOS_DO_MATERIAL, aVenda, alvoDaOferta, formatoInicial, ofertaDo, rotuloDeIndisponivel, type FormatoDoMaterial } from "@/lib/materiais";
 
 const OPCOES: Record<FormatoDoMaterial, { rotulo: string; dica: string }> = {
@@ -27,6 +28,8 @@ export default function CompraDoMaterial({ produto }: { produto: Produto }) {
   const preco = especial ? precoDoEspecial(especial.precoEmCentavos) : (oferta?.preco ?? produto.preco);
   const riscado = especial && especial.precoNormalEmCentavos > especial.precoEmCentavos ? precoDoEspecial(especial.precoNormalEmCentavos) : null;
   const temMoeda = preco.startsWith("R$");
+  // O PDF gratuito (editais verticalizados): vai ao carrinho por R$ 0 e o pedido se confirma sem pagamento.
+  const gratuito = formato === "digital" && !especial && oferta?.preco === PRECO_GRATUITO;
 
   return (
     <>
@@ -67,7 +70,11 @@ export default function CompraDoMaterial({ produto }: { produto: Produto }) {
           <p className="mt-2.5 text-[12.5px] text-prata">O impresso é retirado na sede do Quad, sem custo. Você recebe o aviso quando ele estiver disponível.</p>
         )}
         {formato === "digital" && (
-          <p className="mt-2.5 text-[12.5px] text-prata">Depois do pagamento, o PDF fica em Minhas compras, na área do aluno. Cada conta compra uma vez.</p>
+          <p className="mt-2.5 text-[12.5px] text-prata">
+            {gratuito
+              ? "É gratuito: adicione ao carrinho e confirme o pedido, sem pagamento. O PDF fica em Minhas compras, na área do aluno."
+              : "Depois do pagamento, o PDF fica em Minhas compras, na área do aluno. Cada conta compra uma vez."}
+          </p>
         )}
       </div>
       {riscado && (
