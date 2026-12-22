@@ -11,6 +11,10 @@ export type ConcursoDoEdital = {
   titulo: string;
   orgao: string | null;
   tipo: TipoDeEdital;
+  // O estado do concurso ("Bahia"), ou "Federais" (PF, PRF) e "Outros" (sem estado reconhecido). Desde 22/12/2026 a
+  // página /editais abre pelos estados, para não crescer um cartão a cada edital novo.
+  estado: string;
+  uf: string;
   cargos: { cargo: string; slug: string; aVenda: boolean }[];
 };
 
@@ -24,6 +28,29 @@ export const TIPOS_DE_EDITAL: { valor: TipoDeEdital | "todos"; rotulo: string }[
 ];
 
 const PREFIXO = /^edital verticalizado\s+/i;
+
+const ESTADOS: [uf: string, nome: string][] = [
+  ["AC", "Acre"], ["AL", "Alagoas"], ["AP", "Amapá"], ["AM", "Amazonas"], ["BA", "Bahia"], ["CE", "Ceará"],
+  ["DF", "Distrito Federal"], ["ES", "Espírito Santo"], ["GO", "Goiás"], ["MA", "Maranhão"], ["MT", "Mato Grosso"],
+  ["MS", "Mato Grosso do Sul"], ["MG", "Minas Gerais"], ["PA", "Pará"], ["PB", "Paraíba"], ["PR", "Paraná"],
+  ["PE", "Pernambuco"], ["PI", "Piauí"], ["RJ", "Rio de Janeiro"], ["RN", "Rio Grande do Norte"],
+  ["RS", "Rio Grande do Sul"], ["RO", "Rondônia"], ["RR", "Roraima"], ["SC", "Santa Catarina"], ["SP", "São Paulo"],
+  ["SE", "Sergipe"], ["TO", "Tocantins"],
+];
+export const FEDERAIS = "Federais";
+export const OUTROS = "Outros";
+
+// Pelo órgão por extenso ("Polícia Civil do Rio Grande do Norte"): o nome mais longo que aparecer nele, para "Mato
+// Grosso do Sul" não virar "Mato Grosso". Sem ele, pela sigla no fim do título ("SEJUC-SE 2018", "PCBA 2026").
+function estadoDo(titulo: string, orgao: string | null, tipo: TipoDeEdital): { estado: string; uf: string } {
+  const texto = (orgao ?? "").toLowerCase();
+  const peloOrgao = [...ESTADOS].sort((a, b) => b[1].length - a[1].length).find(([, nome]) => texto.includes(nome.toLowerCase()));
+  if (peloOrgao) return { uf: peloOrgao[0], estado: peloOrgao[1] };
+  if (tipo === "federal") return { uf: "BR", estado: FEDERAIS };
+  const sigla = titulo.match(/([A-Z]{2})\s+\d{4}$/)?.[1];
+  const pelaSigla = ESTADOS.find(([uf]) => uf === sigla);
+  return pelaSigla ? { uf: pelaSigla[0], estado: pelaSigla[1] } : { uf: "—", estado: OUTROS };
+}
 
 // Pelo órgão por extenso, que vem na descrição ("Polícia Civil da Bahia"); sem ele, pela sigla do título ("PCBA 2026").
 function tipoDo(titulo: string, orgao: string | null): TipoDeEdital {
@@ -44,7 +71,8 @@ export function editaisPorConcurso(produtos: Produto[]): ConcursoDoEdital[] {
     // "Edital verticalizado gratuito — Polícia Civil da Bahia, EDITAL SAEB Nº 02/2026. Cargo: …" → "Polícia Civil da Bahia".
     const orgao = p.desc.match(/—\s*([^,]+),/)?.[1]?.trim() ?? null;
     const oferta = p.ofertas?.digital;
-    const grupo = grupos.get(titulo) ?? { titulo, orgao, tipo: tipoDo(titulo, orgao), cargos: [] };
+    const tipo = tipoDo(titulo, orgao);
+    const grupo = grupos.get(titulo) ?? { titulo, orgao, tipo, ...estadoDo(titulo, orgao, tipo), cargos: [] };
     grupo.cargos.push({ cargo: depois?.trim() || "Edital completo", slug: p.slug, aVenda: !!oferta && !oferta.esgotado && !oferta.indisponivel });
     grupos.set(titulo, grupo);
   }

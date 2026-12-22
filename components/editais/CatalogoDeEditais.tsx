@@ -1,27 +1,67 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Produto } from "@/lib/data";
-import { TIPOS_DE_EDITAL, editaisPorConcurso, totalDosEditais, type TipoDeEdital } from "@/lib/editais";
+import { FEDERAIS, OUTROS, TIPOS_DE_EDITAL, editaisPorConcurso, totalDosEditais, type ConcursoDoEdital, type TipoDeEdital } from "@/lib/editais";
 import Onda from "@/components/home/Onda";
 
 function normalizar(texto: string) {
   return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-// A página dos editais verticalizados gratuitos (/editais): busca por concurso, órgão ou cargo e filtro por tipo de
-// corporação. Um cartão por concurso, com os cargos; cada cargo leva à página dele (/produtos/…), onde o pedido sai por R$ 0.
+// "Rio Grande do Norte" → "rio-grande-do-norte" (para o endereço /editais?estado=rio-grande-do-norte)
+const idDoEstado = (estado: string) => normalizar(estado).replace(/[^a-z0-9]+/g, "-");
+
+type GrupoDoEstado = { estado: string; uf: string; concursos: ConcursoDoEdital[] };
+
+// A Bahia primeiro (a casa do Quad), depois os estados em ordem alfabética, e por último Federais e Outros.
+function porEstado(concursos: ConcursoDoEdital[]): GrupoDoEstado[] {
+  const grupos = new Map<string, GrupoDoEstado>();
+  for (const c of concursos) {
+    const g = grupos.get(c.estado) ?? { estado: c.estado, uf: c.uf, concursos: [] };
+    g.concursos.push(c);
+    grupos.set(c.estado, g);
+  }
+  const peso = (e: string) => (e === "Bahia" ? 0 : e === FEDERAIS ? 2 : e === OUTROS ? 3 : 1);
+  return [...grupos.values()].sort((a, b) => peso(a.estado) - peso(b.estado) || a.estado.localeCompare(b.estado, "pt-BR"));
+}
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+// A página dos editais verticalizados gratuitos (/editais). Desde 22/12/2026 abre pelos estados (uma grade de no máximo
+// uns 28 blocos, por mais editais que entrem); o estado escolhido mostra um cartão por concurso, com os cargos, e cada
+// cargo leva à página dele (/produtos/…), onde o pedido sai por R$ 0. A busca mostra os concursos de todos os estados.
 export default function CatalogoDeEditais({ produtos }: { produtos: Produto[] }) {
   const [busca, setBusca] = useState("");
   const [tipo, setTipo] = useState<TipoDeEdital | "todos">("todos");
+  const [estado, setEstado] = useState<string | null>(null);
+  const lista = useRef<HTMLElement>(null);
   const concursos = editaisPorConcurso(produtos);
   const termo = normalizar(busca.trim());
   // Só os tipos que têm algum edital, para nenhum filtro dar em vazio.
   const tipos = TIPOS_DE_EDITAL.filter((t) => t.valor === "todos" || concursos.some((c) => c.tipo === t.valor));
-  const visiveis = concursos.filter(
-    (c) => (tipo === "todos" || c.tipo === tipo) && (!termo || normalizar(`${c.titulo} ${c.orgao ?? ""} ${c.cargos.map((x) => x.cargo).join(" ")}`).includes(termo)),
-  );
+  const doTipo = concursos.filter((c) => tipo === "todos" || c.tipo === tipo);
+  const estados = porEstado(doTipo);
+  const encontrados = termo ? doTipo.filter((c) => normalizar(`${c.titulo} ${c.orgao ?? ""} ${c.estado} ${c.cargos.map((x) => x.cargo).join(" ")}`).includes(termo)) : [];
+  // O estado escolhido, se ainda tiver edital no filtro de tipo; senão, volta a grade.
+  const aberto = !termo ? estados.find((g) => idDoEstado(g.estado) === estado) : undefined;
+
+  // Endereço compartilhável: /editais?estado=bahia abre já no estado.
+  useEffect(() => {
+    const doEndereco = new URLSearchParams(window.location.search).get("estado");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- o endereço só existe no navegador.
+    if (doEndereco) setEstado(doEndereco);
+  }, []);
+
+  function abrir(novo: string | null) {
+    setEstado(novo);
+    const url = new URL(window.location.href);
+    if (novo) url.searchParams.set("estado", novo);
+    else url.searchParams.delete("estado");
+    window.history.replaceState(null, "", url);
+    lista.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   return (
     <>
@@ -86,44 +126,94 @@ export default function CatalogoDeEditais({ produtos }: { produtos: Produto[] })
       </section>
       <Onda para="claro" />
 
-      <section className="bg-nevoa py-[clamp(48px,6vw,72px)]">
+      <section ref={lista} className="scroll-mt-24 bg-nevoa py-[clamp(48px,6vw,72px)]">
         <div className="conteiner">
-          <p aria-live="polite" className="mb-5 text-sm text-ardosia">
-            {visiveis.length === concursos.length ? `${concursos.length} concursos` : `${visiveis.length} de ${concursos.length} concursos`}
-          </p>
-          {visiveis.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-linha-forte px-6 py-14 text-center">
-              <p className="font-display text-lg font-bold text-tinta">Nenhum edital encontrado</p>
-              <p className="mt-1.5 text-[15px] text-ardosia">Tente outro concurso, estado ou cargo.</p>
-            </div>
+          {termo ? (
+            <>
+              <p aria-live="polite" className="mb-5 text-sm text-ardosia">
+                {plural(encontrados.length, "concurso encontrado", "concursos encontrados")}
+              </p>
+              {encontrados.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-linha-forte px-6 py-14 text-center">
+                  <p className="font-display text-lg font-bold text-tinta">Nenhum edital encontrado</p>
+                  <p className="mt-1.5 text-[15px] text-ardosia">Tente outro concurso, estado ou cargo.</p>
+                </div>
+              ) : (
+                <GradeDeConcursos concursos={encontrados} comEstado />
+              )}
+            </>
+          ) : aberto ? (
+            <>
+              <button type="button" onClick={() => abrir(null)} className="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-azul-forte hover:text-marinho-600">
+                ← Todos os estados
+              </button>
+              <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                <h2 className="font-display text-[clamp(1.7rem,3vw,2.3rem)] font-extrabold tracking-[-0.035em] text-tinta">{aberto.estado}</h2>
+                <span className="text-sm text-ardosia">
+                  {plural(aberto.concursos.length, "concurso", "concursos")} · {plural(aberto.concursos.reduce((n, c) => n + c.cargos.length, 0), "cargo", "cargos")}
+                </span>
+              </div>
+              <GradeDeConcursos concursos={aberto.concursos} />
+            </>
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-[clamp(14px,1.4vw,20px)]">
-              {visiveis.map((c) => (
-                <article key={c.titulo} className="flex flex-col gap-4 rounded-2xl border border-linha bg-nevoa-clara p-5 shadow-cartao">
-                  <div>
-                    <h2 className="font-display text-xl font-extrabold tracking-[-0.02em] text-tinta">{c.titulo}</h2>
-                    {c.orgao && <p className="mt-0.5 text-[13.5px] text-ardosia">{c.orgao}</p>}
-                  </div>
-                  <ul className="flex flex-wrap gap-2">
-                    {c.cargos.map((cargo) => (
-                      <li key={cargo.slug}>
-                        <Link
-                          href={`/produtos/${cargo.slug}`}
-                          className={`inline-flex min-h-[38px] items-center rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors ${
-                            cargo.aVenda ? "border-azul/30 bg-white text-azul-forte hover:border-azul hover:text-marinho-600" : "border-linha bg-white/60 text-ardosia"
-                          }`}
-                        >
-                          {cargo.cargo}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-              ))}
-            </div>
+            <>
+              <h2 className="mb-1.5 font-display text-[clamp(1.5rem,2.6vw,2rem)] font-extrabold tracking-[-0.03em] text-tinta">Escolha o estado</h2>
+              <p className="mb-6 text-[15px] text-ardosia">{plural(estados.length, "grupo", "grupos")} · {plural(doTipo.length, "concurso", "concursos")}</p>
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,230px),1fr))] gap-[clamp(12px,1.2vw,16px)]">
+                {estados.map((g) => (
+                  <li key={g.estado}>
+                    <button
+                      type="button"
+                      onClick={() => abrir(idDoEstado(g.estado))}
+                      className="flex h-full w-full items-center gap-4 rounded-2xl border border-linha bg-nevoa-clara p-4 text-left shadow-cartao transition-[border-color,transform] duration-200 hover:-translate-y-[2px] hover:border-azul/40"
+                    >
+                      <span className="grid size-12 flex-none place-items-center rounded-xl bg-marinho-900 font-display text-[15px] font-extrabold tracking-[0.04em] text-white">
+                        {g.uf}
+                      </span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="font-display text-[17px] font-extrabold leading-tight tracking-[-0.01em] text-tinta">{g.estado}</span>
+                        <span className="mt-0.5 text-[13px] text-ardosia">{plural(g.concursos.length, "concurso", "concursos")}</span>
+                        <span className="mt-1 truncate text-[12.5px] font-semibold text-azul-forte">{g.concursos.map((c) => c.titulo.replace(/\s+\d{4}$/, "")).filter((x, i, a) => a.indexOf(x) === i).join(" · ")}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </div>
       </section>
     </>
+  );
+}
+
+// Um cartão por concurso, com os cargos; na busca, com o estado embaixo do órgão.
+function GradeDeConcursos({ concursos, comEstado = false }: { concursos: ConcursoDoEdital[]; comEstado?: boolean }) {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-[clamp(14px,1.4vw,20px)]">
+      {concursos.map((c) => (
+        <article key={c.titulo} className="flex flex-col gap-4 rounded-2xl border border-linha bg-nevoa-clara p-5 shadow-cartao">
+          <div>
+            <h3 className="font-display text-xl font-extrabold tracking-[-0.02em] text-tinta">{c.titulo}</h3>
+            {c.orgao && <p className="mt-0.5 text-[13.5px] text-ardosia">{c.orgao}</p>}
+            {comEstado && c.estado !== OUTROS && !c.orgao?.includes(c.estado) && <p className="mt-0.5 text-[13px] font-semibold text-azul-forte">{c.estado}</p>}
+          </div>
+          <ul className="flex flex-wrap gap-2">
+            {c.cargos.map((cargo) => (
+              <li key={cargo.slug}>
+                <Link
+                  href={`/produtos/${cargo.slug}`}
+                  className={`inline-flex min-h-[38px] items-center rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors ${
+                    cargo.aVenda ? "border-azul/30 bg-white text-azul-forte hover:border-azul hover:text-marinho-600" : "border-linha bg-white/60 text-ardosia"
+                  }`}
+                >
+                  {cargo.cargo}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </article>
+      ))}
+    </div>
   );
 }
