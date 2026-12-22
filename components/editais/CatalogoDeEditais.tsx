@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Produto } from "@/lib/data";
@@ -14,6 +15,24 @@ function normalizar(texto: string) {
 const idDoEstado = (estado: string) => normalizar(estado).replace(/[^a-z0-9]+/g, "-");
 
 type GrupoDoEstado = { estado: string; uf: string; concursos: ConcursoDoEdital[] };
+
+// As bandeiras dos 26 estados, do Distrito Federal e do Brasil (para "Federais"), em public/images/bandeiras: símbolos
+// oficiais, de domínio público, convertidos do Wikimedia Commons em 22/12/2026. Sem bandeira ("Outros"), a sigla.
+const UFS_COM_BANDEIRA = new Set("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO BR".split(" "));
+
+function Bandeira({ uf, estado, grande = false }: { uf: string; estado: string; grande?: boolean }) {
+  const tamanho = grande ? "h-[30px] w-[45px]" : "h-9 w-[54px]";
+  if (!UFS_COM_BANDEIRA.has(uf)) {
+    return (
+      <span className={`grid flex-none place-items-center rounded-md bg-marinho-900 font-display text-[13px] font-extrabold text-white ${tamanho}`}>{uf}</span>
+    );
+  }
+  return (
+    <span className={`relative flex-none overflow-hidden rounded-[5px] shadow-[0_0_0_1px_rgba(16,27,45,0.12),0_4px_10px_-4px_rgba(16,27,45,0.35)] ${tamanho}`}>
+      <Image src={`/images/bandeiras/${uf.toLowerCase()}.webp`} alt={estado === FEDERAIS ? "Bandeira do Brasil" : `Bandeira de ${estado}`} fill sizes="54px" className="object-cover" />
+    </span>
+  );
+}
 
 // A Bahia primeiro (a casa do Quad), depois os estados em ordem alfabética, e por último Federais e Outros.
 function porEstado(concursos: ConcursoDoEdital[]): GrupoDoEstado[] {
@@ -148,7 +167,10 @@ export default function CatalogoDeEditais({ produtos }: { produtos: Produto[] })
                 ← Todos os estados
               </button>
               <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                <h2 className="font-display text-[clamp(1.7rem,3vw,2.3rem)] font-extrabold tracking-[-0.035em] text-tinta">{aberto.estado}</h2>
+                <h2 className="flex items-center gap-3.5 font-display text-[clamp(1.7rem,3vw,2.3rem)] font-extrabold tracking-[-0.035em] text-tinta">
+                  <Bandeira uf={aberto.uf} estado={aberto.estado} grande />
+                  {aberto.estado}
+                </h2>
                 <span className="text-sm text-ardosia">
                   {plural(aberto.concursos.length, "concurso", "concursos")} · {plural(aberto.concursos.reduce((n, c) => n + c.cargos.length, 0), "cargo", "cargos")}
                 </span>
@@ -167,9 +189,7 @@ export default function CatalogoDeEditais({ produtos }: { produtos: Produto[] })
                       onClick={() => abrir(idDoEstado(g.estado))}
                       className="flex h-full w-full items-center gap-4 rounded-2xl border border-linha bg-nevoa-clara p-4 text-left shadow-cartao transition-[border-color,transform] duration-200 hover:-translate-y-[2px] hover:border-azul/40"
                     >
-                      <span className="grid size-12 flex-none place-items-center rounded-xl bg-marinho-900 font-display text-[15px] font-extrabold tracking-[0.04em] text-white">
-                        {g.uf}
-                      </span>
+                      <Bandeira uf={g.uf} estado={g.estado} />
                       <span className="flex min-w-0 flex-col">
                         <span className="font-display text-[17px] font-extrabold leading-tight tracking-[-0.01em] text-tinta">{g.estado}</span>
                         <span className="mt-0.5 text-[13px] text-ardosia">{plural(g.concursos.length, "concurso", "concursos")}</span>
