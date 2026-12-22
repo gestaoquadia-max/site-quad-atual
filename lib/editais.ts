@@ -15,6 +15,8 @@ export type ConcursoDoEdital = {
   // página /editais abre pelos estados, para não crescer um cartão a cada edital novo.
   estado: string;
   uf: string;
+  // O brasão do órgão, em public/images/brasoes (desde 22/12/2026); null quando ainda não há (o cartão fica sem).
+  brasao: string | null;
   cargos: { cargo: string; slug: string; aVenda: boolean }[];
 };
 
@@ -28,6 +30,16 @@ export const TIPOS_DE_EDITAL: { valor: TipoDeEdital | "todos"; rotulo: string }[
 ];
 
 const PREFIXO = /^edital verticalizado\s+/i;
+
+// Os órgãos com brasão em public/images/brasoes/<sigla>.webp: os de PCBA, PMBA, CBMBA, PMAL e PMPE são os que o site
+// já usava; os outros vêm da Wikipédia/Wikimedia Commons. Órgão novo sem brasão aqui entra no cartão sem ele.
+const ORGAOS_COM_BRASAO = new Set("bmrs cbmba cbmmg pcal pcba pcce pcdf pcgo pcma pcmg pcpa pcpb pcpe pcpr pcrj pcrn pcsc pcse pcsp pf pmac pmal pmam pmap pmba pmce pmdf pmes pmesp pmgo pmma pmmg pmms pmmt pmpa pmpb pmpe pmpi pmpr pmrj pmrn pmro pmse prf".split(" "));
+
+// "PCMG 2024" → "/images/brasoes/pcmg.webp"; "PGE-BA 2026" → null (sem brasão).
+function brasaoDo(titulo: string): string | null {
+  const sigla = titulo.replace(/\s+\d{4}$/, "").trim().toLowerCase();
+  return ORGAOS_COM_BRASAO.has(sigla) ? `/images/brasoes/${sigla}.webp` : null;
+}
 
 const ESTADOS: [uf: string, nome: string][] = [
   ["AC", "Acre"], ["AL", "Alagoas"], ["AP", "Amapá"], ["AM", "Amazonas"], ["BA", "Bahia"], ["CE", "Ceará"],
@@ -72,7 +84,7 @@ export function editaisPorConcurso(produtos: Produto[]): ConcursoDoEdital[] {
     const orgao = p.desc.match(/—\s*([^,]+),/)?.[1]?.trim() ?? null;
     const oferta = p.ofertas?.digital;
     const tipo = tipoDo(titulo, orgao);
-    const grupo = grupos.get(titulo) ?? { titulo, orgao, tipo, ...estadoDo(titulo, orgao, tipo), cargos: [] };
+    const grupo = grupos.get(titulo) ?? { titulo, orgao, tipo, ...estadoDo(titulo, orgao, tipo), brasao: brasaoDo(titulo), cargos: [] };
     grupo.cargos.push({ cargo: depois?.trim() || "Edital completo", slug: p.slug, aVenda: !!oferta && !oferta.esgotado && !oferta.indisponivel });
     grupos.set(titulo, grupo);
   }

@@ -213,10 +213,19 @@ function GradeDeConcursos({ concursos, comEstado = false }: { concursos: Concurs
     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-[clamp(14px,1.4vw,20px)]">
       {concursos.map((c) => (
         <article key={c.titulo} className="flex flex-col gap-4 rounded-2xl border border-linha bg-nevoa-clara p-5 shadow-cartao">
-          <div>
-            <h3 className="font-display text-xl font-extrabold tracking-[-0.02em] text-tinta">{c.titulo}</h3>
-            {c.orgao && <p className="mt-0.5 text-[13.5px] text-ardosia">{c.orgao}</p>}
-            {comEstado && c.estado !== OUTROS && !c.orgao?.includes(c.estado) && <p className="mt-0.5 text-[13px] font-semibold text-azul-forte">{c.estado}</p>}
+          <div className="flex items-center gap-3.5">
+            {c.brasao && (
+              <span className="h-16 w-16 flex-none rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-linha">
+                <span className="relative block h-full w-full">
+                  <Image src={c.brasao} alt={`Brasão: ${c.orgao ?? c.titulo}`} fill sizes="64px" className="object-contain" />
+                </span>
+              </span>
+            )}
+            <div className="min-w-0">
+              <h3 className="font-display text-xl font-extrabold tracking-[-0.02em] text-tinta">{c.titulo}</h3>
+              {c.orgao && <p className="mt-0.5 text-[13.5px] text-ardosia">{c.orgao}</p>}
+              {comEstado && c.estado !== OUTROS && !c.orgao?.includes(c.estado) && <p className="mt-0.5 text-[13px] font-semibold text-azul-forte">{c.estado}</p>}
+            </div>
           </div>
           <ul className="flex flex-wrap gap-2">
             {c.cargos.map((cargo) => (
