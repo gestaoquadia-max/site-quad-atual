@@ -164,14 +164,14 @@ function montarLinks(turmas: Turma[], eventos: Evento[], materiais: Produto[], t
           status: ehKit(p) ? "aberta" : undefined,
         })),
         // Com editais verticalizados gratuitos à venda, o destaque é deles (pedido de 22/12/2026, no lugar de
-        // "Apostilas do Quad"), levando à seção da página de Materiais (components/materiais/EditaisGratuitos.tsx).
+        // "Apostilas do Quad"), levando à página deles (/editais).
         featured: temEditais
           ? {
               eyebrow: "Gratuito",
               title: "Editais verticalizados",
               desc: "O edital organizado por disciplina, para você acompanhar o que já estudou.",
               ctaLabel: "Ver editais",
-              ctaHref: "/produtos#editais-verticalizados",
+              ctaHref: "/editais",
             }
           : kit
           ? {

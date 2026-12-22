@@ -86,7 +86,7 @@ export async function GET() {
       href: `/produtos/${p.slug}`,
       termos: `${p.tag} ${p.desc} apostila material`,
     })),
-    // Os editais verticalizados gratuitos (components/materiais/EditaisGratuitos.tsx).
+    // Os editais verticalizados gratuitos (lib/editais.ts; a página de todos é /editais).
     ...(gratuitos ?? []).map((p) => ({
       tipo: "material" as const,
       titulo: p.nome,
