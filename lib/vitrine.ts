@@ -1290,8 +1290,17 @@ export async function listarMateriaisDaBlack(): Promise<MaterialDaBlack[] | null
 
 // Pelo endereço de qualquer formato (ou o id, nos endereços antigos): o material com todos os formatos.
 // O simulado extra não tem página de material: ele se compra na Central de Simulados.
+// O item vem da vitrine inteira (uma leitura só, guardada e reaproveitada por todas as páginas), e só sem ele do detalhe.
+// Antes cada página de material pedia o próprio detalhe: com os 74 cargos dos editais, o build passou de 100 pedidos
+// seguidos e a API respondeu 429 (22/12/2026). Lista e detalhe trazem os mesmos campos.
+async function buscarItemNaVitrine(endereco: string): Promise<ItemDaVitrine | null> {
+  const id = idDoSlug(endereco);
+  const naLista = (await listarTodaAVitrine()).find((i) => (id ? i.id === id : i.slug === endereco));
+  return naLista ?? buscarItem(endereco);
+}
+
 export async function buscarMaterial(slug: string): Promise<Produto | null> {
-  const item = await buscarItem(slug);
+  const item = await buscarItemNaVitrine(slug);
   if (!item || !ehMaterial(item) || ehSimuladoExtra(item)) return null;
   const materiais = agruparMateriais((await listarItens()).filter((i) => !ehSimuladoExtra(i)));
   return materiais.find((p) => Object.values(p.ofertas ?? {}).some((o) => o.idNaApi === item.id)) ?? paraMaterial([item]);
