@@ -34,10 +34,14 @@ const PREFIXO = /^edital verticalizado\s+/i;
 // Os órgãos com brasão em public/images/brasoes-dos-orgaos/<sigla>.webp, todos da Wikipédia/Wikimedia Commons, planos e
 // com o fundo tirado. Os brasões prateados/dourados do site (Turmas, Simulados, Black) ficam só naquelas partes: pedido
 // de 23/12/2026. Órgão novo sem brasão aqui entra no cartão sem ele.
-const ORGAOS_COM_BRASAO = new Set("bmrs cbmba cbmce cbmgo cbmmg cbmms cbmpa cbmpe cbmpr cbmrs cbmsc cbmto pcal pcba pcce pcdf pcgo pcma pcmg pcpa pcpb pcpe pcpr pcrj pcrn pcsc pcse pcsp pf pmac pmal pmam pmap pmba pmce pmdf pmes pmesp pmgo pmma pmmg pmms pmmt pmpa pmpb pmpe pmpi pmpr pmrj pmrn pmro pmrr pmsc pmse pmto prf".split(" "));
+const ORGAOS_COM_BRASAO = new Set("apm-ba bmrs cbmba cbmce cbmgo cbmmg cbmms cbmpa cbmpe cbmpr cbmrs cbmsc cbmto pcal pcba pcce pcdf pcgo pcma pcmg pcpa pcpb pcpe pcpr pcrj pcrn pcsc pcse pcsp pf pmac pmal pmam pmap pmba pmce pmdf pmes pmesp pmgo pmma pmmg pmms pmmt pmpa pmpb pmpe pmpi pmpr pmrj pmrn pmro pmrr pmsc pmse pmto prf".split(" "));
 
-// "PCMG 2024" → "/images/brasoes-dos-orgaos/pcmg.webp"; "PGE-BA 2026" → null (sem brasão).
-function brasaoDo(titulo: string): string | null {
+// "PCMG 2024" → "/images/brasoes-dos-orgaos/pcmg.webp"; "PGE-BA 2026" → null (sem brasão). O concurso da PM só de
+// Oficial (CFO) leva o brasão da Academia de Polícia Militar do estado ("apm-ba"), quando houver (pedido de 23/12/2026).
+function brasaoDo(titulo: string, tipo: TipoDeEdital, uf: string, cargos: { cargo: string }[]): string | null {
+  const soOficial = tipo === "militar" && cargos.length > 0 && cargos.every((c) => /oficial|cfo/i.test(c.cargo));
+  const apm = `apm-${uf.toLowerCase()}`;
+  if (soOficial && ORGAOS_COM_BRASAO.has(apm)) return `/images/brasoes-dos-orgaos/${apm}.webp`;
   const sigla = titulo.replace(/\s+\d{4}$/, "").trim().toLowerCase();
   return ORGAOS_COM_BRASAO.has(sigla) ? `/images/brasoes-dos-orgaos/${sigla}.webp` : null;
 }
@@ -86,11 +90,15 @@ export function editaisPorConcurso(produtos: Produto[]): ConcursoDoEdital[] {
     const orgao = p.desc.match(/—\s*([^,]+),/)?.[1]?.trim() ?? null;
     const oferta = p.ofertas?.digital;
     const tipo = tipoDo(titulo, orgao);
-    const grupo = grupos.get(titulo) ?? { titulo, orgao, tipo, ...estadoDo(titulo, orgao, tipo), brasao: brasaoDo(titulo), cargos: [] };
+    const grupo = grupos.get(titulo) ?? { titulo, orgao, tipo, ...estadoDo(titulo, orgao, tipo), brasao: null, cargos: [] };
     grupo.cargos.push({ cargo: depois?.trim() || "Edital completo", slug: p.slug, aVenda: !!oferta && !oferta.esgotado && !oferta.indisponivel });
     grupos.set(titulo, grupo);
   }
-  return [...grupos.values()].map((g) => ({ ...g, cargos: g.cargos.sort((a, b) => a.cargo.localeCompare(b.cargo, "pt-BR")) }));
+  return [...grupos.values()].map((g) => ({
+    ...g,
+    brasao: brasaoDo(g.titulo, g.tipo, g.uf, g.cargos),
+    cargos: g.cargos.sort((a, b) => a.cargo.localeCompare(b.cargo, "pt-BR")),
+  }));
 }
 
 // "12 concursos · 30 cargos"
