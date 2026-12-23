@@ -15,7 +15,7 @@ export type ConcursoDoEdital = {
   // página /editais abre pelos estados, para não crescer um cartão a cada edital novo.
   estado: string;
   uf: string;
-  // O brasão do órgão, em public/images/brasoes (desde 22/12/2026); null quando ainda não há (o cartão fica sem).
+  // O brasão do órgão, em public/images/brasoes-dos-orgaos, com fundo transparente (desde 22/12/2026); null quando ainda não há.
   brasao: string | null;
   cargos: { cargo: string; slug: string; aVenda: boolean }[];
 };
@@ -31,14 +31,15 @@ export const TIPOS_DE_EDITAL: { valor: TipoDeEdital | "todos"; rotulo: string }[
 
 const PREFIXO = /^edital verticalizado\s+/i;
 
-// Os órgãos com brasão em public/images/brasoes/<sigla>.webp: os de PCBA, PMBA, CBMBA, PMAL e PMPE são os que o site
-// já usava; os outros vêm da Wikipédia/Wikimedia Commons. Órgão novo sem brasão aqui entra no cartão sem ele.
-const ORGAOS_COM_BRASAO = new Set("bmrs cbmba cbmmg pcal pcba pcce pcdf pcgo pcma pcmg pcpa pcpb pcpe pcpr pcrj pcrn pcsc pcse pcsp pf pmac pmal pmam pmap pmba pmce pmdf pmes pmesp pmgo pmma pmmg pmms pmmt pmpa pmpb pmpe pmpi pmpr pmrj pmrn pmro pmse prf".split(" "));
+// Os órgãos com brasão em public/images/brasoes-dos-orgaos/<sigla>.webp, todos da Wikipédia/Wikimedia Commons, planos e
+// com o fundo tirado. Os brasões prateados/dourados do site (Turmas, Simulados, Black) ficam só naquelas partes: pedido
+// de 23/12/2026. Órgão novo sem brasão aqui entra no cartão sem ele.
+const ORGAOS_COM_BRASAO = new Set("bmrs cbmba cbmce cbmgo cbmmg cbmms cbmpa cbmpe cbmpr cbmrs cbmsc cbmto pcal pcba pcce pcdf pcgo pcma pcmg pcpa pcpb pcpe pcpr pcrj pcrn pcsc pcse pcsp pf pmac pmal pmam pmap pmba pmce pmdf pmes pmesp pmgo pmma pmmg pmms pmmt pmpa pmpb pmpe pmpi pmpr pmrj pmrn pmro pmrr pmsc pmse pmto prf".split(" "));
 
-// "PCMG 2024" → "/images/brasoes/pcmg.webp"; "PGE-BA 2026" → null (sem brasão).
+// "PCMG 2024" → "/images/brasoes-dos-orgaos/pcmg.webp"; "PGE-BA 2026" → null (sem brasão).
 function brasaoDo(titulo: string): string | null {
   const sigla = titulo.replace(/\s+\d{4}$/, "").trim().toLowerCase();
-  return ORGAOS_COM_BRASAO.has(sigla) ? `/images/brasoes/${sigla}.webp` : null;
+  return ORGAOS_COM_BRASAO.has(sigla) ? `/images/brasoes-dos-orgaos/${sigla}.webp` : null;
 }
 
 const ESTADOS: [uf: string, nome: string][] = [
@@ -71,7 +72,8 @@ function tipoDo(titulo: string, orgao: string | null): TipoDeEdital {
   // Antes de "federal": a Polícia Civil do Distrito Federal é Polícia Civil.
   if (texto.includes("polícia civil") || /^PC/i.test(titulo)) return "civil";
   if (texto.includes("polícia militar") || /^PM/i.test(titulo)) return "militar";
-  if (texto.includes("federal") || /^(PF|PRF)\b/i.test(titulo)) return "federal";
+  // "Nacional": a ANPD (Autoridade Nacional de Proteção de Dados) vai para Federais, não para Outros (23/12/2026).
+  if (texto.includes("federal") || texto.includes("nacional") || /^(PF|PRF)\b/i.test(titulo)) return "federal";
   return "outros";
 }
 

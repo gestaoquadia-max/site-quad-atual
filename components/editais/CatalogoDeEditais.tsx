@@ -215,10 +215,8 @@ function GradeDeConcursos({ concursos, comEstado = false }: { concursos: Concurs
         <article key={c.titulo} className="flex flex-col gap-4 rounded-2xl border border-linha bg-nevoa-clara p-5 shadow-cartao">
           <div className="flex items-center gap-3.5">
             {c.brasao && (
-              <span className="h-16 w-16 flex-none rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-linha">
-                <span className="relative block h-full w-full">
-                  <Image src={c.brasao} alt={`Brasão: ${c.orgao ?? c.titulo}`} fill sizes="64px" className="object-contain" />
-                </span>
+              <span className="relative h-16 w-16 flex-none">
+                <Image src={c.brasao} alt={`Brasão: ${c.orgao ?? c.titulo}`} fill sizes="64px" className="object-contain" />
               </span>
             )}
             <div className="min-w-0">
